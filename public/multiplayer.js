@@ -1,5 +1,15 @@
-const socket = io();
+const isMultiplayerAvailable = typeof io === 'function';
+const socket = isMultiplayerAvailable
+    ? io()
+    : {
+          id: 'local',
+          connected: false,
+          on() {},
+          off() {},
+          emit() {}
+      };
 window.socket = socket;
+window.isMultiplayerAvailable = isMultiplayerAvailable;
 
 let allPresets = [];
 const otherPlayers = {};
@@ -272,17 +282,21 @@ function addPlayerAvatar(id, state) {
     };
 }
 
-// Broadcast player movement periodically
-setInterval(() => {
-    if (typeof camera !== 'undefined' && typeof controls !== 'undefined') {
-        const pos = controls.getObject().position;
-        const rot = camera.rotation;
-        socket.emit('player_move', {
-            x: pos.x, y: pos.y, z: pos.z,
-            rx: rot.x, ry: rot.y, rz: rot.z
-        });
-    }
-}, 50);
+// Broadcast player movement periodically (only when multiplayer server is active)
+if (isMultiplayerAvailable) {
+    setInterval(() => {
+        if (typeof camera !== 'undefined' && typeof controls !== 'undefined') {
+            const pos = controls.getObject().position;
+            const rot = camera.rotation;
+            socket.emit('player_move', {
+                x: pos.x, y: pos.y, z: pos.z,
+                rx: rot.x, ry: rot.y, rz: rot.z
+            });
+        }
+    }, 50);
+} else {
+    updatePlayerCount();
+}
 
 function updatePlayerCount() {
     const count = Object.keys(otherPlayers).length + 1;
@@ -333,12 +347,27 @@ chatInput.addEventListener('blur', () => {
     chatContainer.classList.remove('chat-active');
 });
 
+function appendChatMessage(author, msg, isMe) {
+    const msgEl = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.style.color = isMe ? '#ffaa00' : '#88aa55';
+    strong.textContent = `[${author}] `;
+    msgEl.appendChild(strong);
+    msgEl.appendChild(document.createTextNode(msg));
+    chatMessages.appendChild(msgEl);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
 chatInput.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') {
         const msg = chatInput.value.trim();
         if (msg.length > 0) {
-            socket.emit('chat_message', msg);
+            if (isMultiplayerAvailable) {
+                socket.emit('chat_message', msg);
+            } else {
+                appendChatMessage('Tú', msg, true);
+            }
             chatInput.value = '';
         }
         closeChat(true);
@@ -348,17 +377,7 @@ chatInput.addEventListener('keydown', (e) => {
 });
 
 socket.on('chat_message', (data) => {
-    const msgEl = document.createElement('div');
     const isMe = data.id === socket.id;
     const author = isMe ? 'Tú' : 'Visitante ' + data.id.substring(0, 4);
-
-    const strong = document.createElement('strong');
-    strong.style.color = isMe ? '#ffaa00' : '#88aa55';
-    strong.textContent = `[${author}] `;
-
-    msgEl.appendChild(strong);
-    msgEl.appendChild(document.createTextNode(data.msg));
-
-    chatMessages.appendChild(msgEl);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    appendChatMessage(author, data.msg, isMe);
 });
