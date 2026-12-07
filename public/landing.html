@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OPEN GALLERY — Mapa Interactivo & Museo 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Oswald:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="landing.css">
+</head>
+<body data-atmo="day">
+    <header class="site-header">
+        <div class="nav-inner">
+            <a href="#" class="nav-brand">
+                <span class="num">00</span>
+                <span>OPEN GALLERY</span>
+            </a>
+            <nav class="nav-links" aria-label="Navegación principal">
+                <a href="#mapa-home">Mapa Interactivo</a>
+                <a href="#experiencia">Experiencia</a>
+                <a href="#controles">Controles</a>
+                <a href="#tecnologia">Tecnología</a>
+            </nav>
+            <a href="index.html" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
+        </div>
+    </header>
+
+    <main>
+        <!-- HERO PRINCIPAL: MAPA ARQUITECTÓNICO INTERACTIVO -->
+        <section class="map-home" id="mapa-home">
+            <div class="map-home-top">
+                <div>
+                    <div class="eyebrow">Museo 3D Interactivo · Multijugador en Tiempo Real</div>
+                    <h1>OPEN GALLERY</h1>
+                </div>
+                <div class="map-home-controls">
+                    <div class="atmo-switcher" role="group" aria-label="Atmósfera de iluminación">
+                        <button class="atmo-btn active" data-atmo="day">DÍA</button>
+                        <button class="atmo-btn" data-atmo="sunset">ATARDECER</button>
+                        <button class="atmo-btn" data-atmo="night">NOCHE</button>
+                    </div>
+                    <button id="btn-tour" class="tour-btn" title="Recorrido guiado automático por el mapa">▶ RECORRIDO GUIADO</button>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="map-filter-bar" role="group" aria-label="Capas del mapa">
+                <button class="filter-chip active" data-filter="all">TODO EL MUSEO</button>
+                <button class="filter-chip" data-filter="sculpture">ESCULTURAS (08)</button>
+                <button class="filter-chip" data-filter="corridor">PASILLOS (04)</button>
+                <button class="filter-chip" data-filter="bench">CONTEMPLACIÓN (12)</button>
+                <button class="filter-chip" data-filter="frame">CUADROS JPG/PNG (14)</button>
+                <button class="filter-chip" data-filter="garden">JARDÍN EXTERIOR</button>
+            </div>
+
+            <div class="map-workspace">
+                <!-- Interactive Architectural Floorplan Canvas/SVG -->
+                <div class="map-stage">
+                    <div class="map-stage-bar">
+                        <span>PLANO INTERACTIVO · HAZ CLIC EN CUALQUIER SALA, ESCULTURA O BANCA</span>
+                        <span class="coords-readout" id="map-coords-readout">X 0 · Z 0</span>
+                    </div>
+
+                    <div class="svg-stage-wrap">
+                        <svg id="hero-floorplan" viewBox="0 0 560 660" role="img" aria-label="Mapa interactivo de Open Gallery y Jardín Exterior">
+                            <defs>
+                                <pattern id="galleryGrid" width="36" height="36" patternUnits="userSpaceOnUse">
+                                    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="var(--map-grid)" stroke-width="1"/>
+                                </pattern>
+                                <radialGradient id="nightGlow" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="rgba(230, 46, 92, 0.35)"/>
+                                    <stop offset="100%" stop-color="rgba(230, 46, 92, 0)"/>
+                                </radialGradient>
+                            </defs>
+
+                            <!-- EXTERIOR GARDEN ZONE (Top / North: y = 24..240) -->
+                            <g class="zone-group" data-category="garden">
+                                <rect x="64" y="24" width="432" height="216" rx="4" class="garden-floor"/>
+                                <!-- Stone walkway & terrace -->
+                                <rect x="256" y="196" width="48" height="44" class="stone-path"/>
+                                <rect x="268" y="64" width="24" height="176" class="stone-path"/>
+                                <!-- Garden Reflecting Pond -->
+                                <rect x="206" y="108" width="148" height="54" rx="2" class="water-pond"/>
+                                <!-- Floating stone bridge -->
+                                <rect x="268" y="106" width="24" height="58" class="stone-path"/>
+                                <!-- Far garden minimalist arch -->
+                                <rect x="250" y="52" width="60" height="5" class="arch-bar"/>
+                                <!-- Stylized trees (olive & cherry blossom) -->
+                                <g class="garden-trees">
+                                    <circle cx="192" cy="204" r="11" class="tree-green"/>
+                                    <circle cx="368" cy="204" r="11" class="tree-blossom"/>
+                                    <circle cx="136" cy="186" r="13" class="tree-green"/>
+                                    <circle cx="424" cy="186" r="12" class="tree-green"/>
+                                    <circle cx="104" cy="142" r="14" class="tree-blossom"/>
+                                    <circle cx="456" cy="142" r="13" class="tree-green"/>
+                                    <circle cx="174" cy="138" r="10" class="tree-green"/>
+                                    <circle cx="386" cy="138" r="10" class="tree-blossom"/>
+                                    <circle cx="164" cy="86" r="12" class="tree-blossom"/>
+                                    <circle cx="396" cy="86" r="12" class="tree-green"/>
+                                    <circle cx="114" cy="68" r="13" class="tree-green"/>
+                                    <circle cx="446" cy="68" r="13" class="tree-blossom"/>
+                                </g>
+                                <text x="128" y="48" class="map-zone-label">09 · JARDÍN EXTERIOR</text>
+                            </g>
+
+                            <!-- MAIN MUSEUM BUILDING (y = 240..636, x = 44..516 -> 472x396) -->
+                            <g class="museum-shell">
+                                <rect x="44" y="240" width="472" height="396" class="museum-floor"/>
+                                <rect x="44" y="240" width="472" height="396" fill="url(#galleryGrid)"/>
+
+                                <!-- Central Open Atrium -->
+                                <rect x="208" y="378" width="144" height="120" class="atrium-highlight"/>
+                                <text x="280" y="434" text-anchor="middle" class="map-zone-label accent">00 · ATRIO CENTRAL</text>
+                                <text x="280" y="449" text-anchor="middle" class="map-sublabel">ESPACIO ABIERTO</text>
+
+                                <!-- Interior Pool (SE) -->
+                                <rect x="364" y="510" width="48" height="44" class="water-pond"/>
+
+                                <!-- Perimeter Museum Walls (North wall has open Grand Door gap at x = 256..304) -->
+                                <g class="museum-walls" stroke-linecap="square">
+                                    <line x1="44" y1="240" x2="254" y2="240"/>
+                                    <line x1="306" y1="240" x2="516" y2="240"/>
+                                    <line x1="44" y1="636" x2="516" y2="636"/>
+                                    <line x1="44" y1="240" x2="44" y2="636"/>
+                                    <line x1="516" y1="240" x2="516" y2="636"/>
+
+                                    <!-- Architectural interior gallery walls -->
+                                    <line x1="138" y1="316" x2="208" y2="316"/>
+                                    <line x1="280" y1="316" x2="352" y2="316"/>
+                                    <line x1="352" y1="378" x2="424" y2="378"/>
+                                    <line x1="138" y1="498" x2="208" y2="498"/>
+                                    <line x1="208" y1="316" x2="208" y2="378"/>
+                                    <line x1="352" y1="316" x2="352" y2="378"/>
+                                    <line x1="208" y1="498" x2="208" y2="560"/>
+                                    <line x1="352" y1="498" x2="352" y2="560"/>
+                                </g>
+
+                                <!-- Corridor labels -->
+                                <text x="280" y="276" text-anchor="middle" class="map-sublabel">PASILLO NORTE</text>
+                                <text x="280" y="618" text-anchor="middle" class="map-sublabel">PASILLO SUR</text>
+                                <text x="72" y="440" text-anchor="middle" class="map-sublabel" transform="rotate(-90 72 440)">PASILLO OESTE</text>
+                                <text x="488" y="440" text-anchor="middle" class="map-sublabel" transform="rotate(90 488 440)">PASILLO ESTE</text>
+                            </g>
+
+                            <!-- 14 GALLERY FRAMES (JPG/PNG) -->
+                            <g id="layer-frames" class="interactive-layer" data-layer="frame">
+                                <!-- North wall (far left & right only; clean beside door) -->
+                                <rect x="122" y="243" width="24" height="5" class="frame-marker"/>
+                                <rect x="414" y="243" width="24" height="5" class="frame-marker"/>
+                                <!-- South wall -->
+                                <rect x="122" y="628" width="24" height="5" class="frame-marker"/>
+                                <rect x="218" y="628" width="24" height="5" class="frame-marker"/>
+                                <rect x="318" y="628" width="24" height="5" class="frame-marker"/>
+                                <rect x="414" y="628" width="24" height="5" class="frame-marker"/>
+                                <!-- West wall -->
+                                <rect x="47" y="308" width="5" height="24" class="frame-marker"/>
+                                <rect x="47" y="388" width="5" height="24" class="frame-marker"/>
+                                <rect x="47" y="468" width="5" height="24" class="frame-marker"/>
+                                <rect x="47" y="548" width="5" height="24" class="frame-marker"/>
+                                <!-- East wall -->
+                                <rect x="508" y="308" width="5" height="24" class="frame-marker"/>
+                                <rect x="508" y="388" width="5" height="24" class="frame-marker"/>
+                                <rect x="508" y="468" width="5" height="24" class="frame-marker"/>
+                                <rect x="508" y="548" width="5" height="24" class="frame-marker"/>
+                            </g>
+
+                            <!-- 12 CONTEMPLATION BENCHES -->
+                            <g id="layer-benches" class="interactive-layer" data-layer="bench">
+                                <!-- Atrium 4 -->
+                                <rect x="224" y="430" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="331" y="430" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="272" y="392" width="16" height="5" rx="1" class="bench-marker"/>
+                                <rect x="272" y="479" width="16" height="5" rx="1" class="bench-marker"/>
+                                <!-- Corridors 2 -->
+                                <rect x="86" y="435" width="16" height="5" rx="1" class="bench-marker"/>
+                                <rect x="458" y="405" width="16" height="5" rx="1" class="bench-marker"/>
+                                <!-- Garden 6 -->
+                                <rect x="234" y="180" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="321" y="180" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="194" y="128" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="361" y="128" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="234" y="76" width="5" height="16" rx="1" class="bench-marker"/>
+                                <rect x="321" y="76" width="5" height="16" rx="1" class="bench-marker"/>
+                            </g>
+
+                            <!-- Animated Guide Path + Visitor Marker -->
+                            <path id="visitor-path" d="M 280 456 L 280 438" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.55"/>
+                            <g id="visitor-marker" transform="translate(280, 456)">
+                                <circle cx="0" cy="0" r="24" fill="url(#nightGlow)" class="visitor-halo"/>
+                                <path d="M 0 0 L -11 -22 A 24 24 0 0 1 11 -22 Z" fill="rgba(230,46,92,0.28)"/>
+                                <circle cx="0" cy="0" r="5.5" fill="#e62e5c" stroke="#ffffff" stroke-width="2"/>
+                            </g>
+
+                            <!-- INTERACTIVE HOTSPOT NODES (Populated via JS for precision & keyboard accessibility) -->
+                            <g id="map-hotspots"></g>
+                        </svg>
+                    </div>
+
+                    <div class="map-legend-strip">
+                        <span><i class="lg-dot lg-sc"></i> Esculturas (8)</span>
+                        <span><i class="lg-dot lg-door"></i> Puerta al Jardín</span>
+                        <span><i class="lg-dot lg-bench"></i> Bancas (12)</span>
+                        <span><i class="lg-dot lg-frame"></i> Cuadros JPG/PNG (14)</span>
+                        <span><i class="lg-dot lg-water"></i> Estanques</span>
+                    </div>
+                </div>
+
+                <!-- LIVE INSPECTOR PANEL BESIDE THE MAP -->
+                <aside class="map-inspector" aria-live="polite">
+                    <div class="inspector-top">
+                        <span class="inspector-code" id="ins-code">00 · ATRIO CENTRAL</span>
+                        <span class="inspector-tag" id="ins-tag">INICIO</span>
+                    </div>
+
+                    <h2 id="ins-title">ATRIO CENTRAL</h2>
+                    <p class="inspector-desc" id="ins-desc">
+                        Punto de partida abierto y luminoso rodeado por 4 bancas de contemplación. Desde aquí nacen todos los recorridos hacia las salas, los pasillos de cuadros y la gran puerta al Jardín Exterior.
+                    </p>
+
+                    <!-- Dynamic Minimalist Visual Preview of the Selected Spot -->
+                    <div class="inspector-preview" id="ins-preview"></div>
+
+                    <div class="inspector-meta-grid">
+                        <div class="meta-cell">
+                            <span>UBICACIÓN</span>
+                            <strong id="ins-location">Centro (0, 0)</strong>
+                        </div>
+                        <div class="meta-cell">
+                            <span>INTERACCIÓN</span>
+                            <strong id="ins-action">Explorar · Sentarse</strong>
+                        </div>
+                    </div>
+
+                    <div class="inspector-cta-stack">
+                        <a href="index.html" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
+                        <div class="inspector-nav-row">
+                            <button id="btn-prev-spot" class="btn btn-outline btn-sm">← ANTERIOR</button>
+                            <button id="btn-next-spot" class="btn btn-outline btn-sm">SIGUIENTE →</button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Interactive Spot Directory -->
+                    <div class="quick-directory">
+                        <div class="dir-label">ACCESO RÁPIDO A PUNTOS DEL MAPA</div>
+                        <div id="quick-spot-pills" class="spot-pills"></div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- FEATURES -->
+        <section class="section" id="experiencia">
+            <div class="section-header">
+                <div>
+                    <div class="eyebrow">01 · Experiencia</div>
+                    <h2>Todo lo que puedes hacer dentro</h2>
+                </div>
+                <p class="section-lead">
+                    De recorrer y sentarte a contemplar, a transformar el museo en tiempo real con tus propias obras 2D y 3D.
+                </p>
+            </div>
+
+            <div class="features-grid">
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">01</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><rect x="4" y="13" width="16" height="3"/><line x1="7" y1="16" x2="7" y2="20"/><line x1="17" y1="16" x2="17" y2="20"/></svg>
+                    </div>
+                    <h3>Contemplación y Jardín</h3>
+                    <p>12 bancas para sentarte y observar cada sala en 360°, partículas blancas cayendo y una puerta monumental que se abre hacia un jardín exterior con estanque y árboles.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">02</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                    </div>
+                    <h3>Escultura y Edición Intuitiva</h3>
+                    <p>7 formas + spray continuo que pinta muros y objetos 3D. Selecciona cualquier pieza para moverla con WASD o arrastre, escalarla con la rueda del ratón y deshacer con Ctrl+Z.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">03</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/><line x1="12" y1="12" x2="20" y2="7.5"/><line x1="12" y1="12" x2="4" y2="7.5"/><line x1="12" y1="12" x2="12" y2="21"/></svg>
+                    </div>
+                    <h3>Importador 3D .OBJ</h3>
+                    <p>Sube tus propios archivos Wavefront .OBJ (tecla U / slot 8). Se normalizan automáticamente para colocarlos, pintarlos y exhibirlos junto a los demás visitantes.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">04</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><rect x="7" y="6" width="10" height="12"/><path d="M7 15l3-3 3 3 2-2 2 2"/></svg>
+                    </div>
+                    <h3>Cuadros JPG / PNG</h3>
+                    <p>14 marcos luminosos de alto contraste en los pasillos. Haz clic para subir imágenes que se encuadran con passe-partout y permanecen siempre visibles.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">05</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg>
+                    </div>
+                    <h3>Luz, Audio y Postales</h3>
+                    <p>Alterna entre Día, Atardecer y Noche (L), activa paisaje sonoro generativo (V), oculta el HUD (H) y descarga capturas fotográficas limpias en PNG (P).</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-top">
+                        <span class="feature-num">06</span>
+                        <svg class="feature-icon" viewBox="0 0 24 24"><circle cx="8" cy="10" r="3"/><circle cx="16" cy="10" r="3"/><path d="M3 19c0-2.5 2.2-4 5-4s5 1.5 5 4M13 19c0-2 1.8-3.5 4-3.5s4 1.5 4 3.5"/></svg>
+                    </div>
+                    <h3>Multijugador en Vivo</h3>
+                    <p>Sincronización en tiempo real mediante Socket.IO: esculturas, cuadros, modelos .OBJ, chat integrado (T), mapa con teletransporte (M) y presets guardados.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE CONTROLS TABS -->
+        <section class="section" id="controles">
+            <div class="section-header">
+                <div>
+                    <div class="eyebrow">02 · Controles</div>
+                    <h2>Guía interactiva de comandos</h2>
+                </div>
+                <div class="control-tabs" role="tablist">
+                    <button class="ctrl-tab active" data-tab="move">MOVIMIENTO</button>
+                    <button class="ctrl-tab" data-tab="create">CREACIÓN</button>
+                    <button class="ctrl-tab" data-tab="edit">EDICIÓN</button>
+                    <button class="ctrl-tab" data-tab="museum">MUSEO</button>
+                </div>
+            </div>
+
+            <div class="controls-interactive-card" id="controls-panel"></div>
+        </section>
+
+        <!-- TECH -->
+        <section class="section" id="tecnologia">
+            <div class="section-header">
+                <div>
+                    <div class="eyebrow">03 · Arquitectura</div>
+                    <h2>Tecnología abierta en el navegador</h2>
+                </div>
+                <p class="section-lead">
+                    Sin descargas ni plugins: corre en tiempo real usando estándares web modernos.
+                </p>
+            </div>
+
+            <div class="tech-strip">
+                <div class="tech-item">
+                    <strong>THREE.JS</strong>
+                    <span>WebGL, sombras suaves, SSAO, Bloom y FXAA.</span>
+                </div>
+                <div class="tech-item">
+                    <strong>NODE + EXPRESS</strong>
+                    <span>Servidor ligero y persistencia de salas, cuadros y modelos.</span>
+                </div>
+                <div class="tech-item">
+                    <strong>SOCKET.IO</strong>
+                    <span>Sincronización colaborativa instantánea y chat.</span>
+                </div>
+                <div class="tech-item">
+                    <strong>PARSER .OBJ</strong>
+                    <span>Importador Wavefront nativo con auto-normalización.</span>
+                </div>
+                <div class="tech-item">
+                    <strong>WEB AUDIO + 2D</strong>
+                    <span>Sonido generativo, minimapa vivo y capturas PNG.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- CLOSING CTA -->
+        <section class="closing-cta">
+            <div class="eyebrow">Open Gallery · Museo 3D</div>
+            <h2>Recorre, crea y contempla</h2>
+            <p>Elige un punto en el mapa superior o entra directamente por el Atrio Central.</p>
+            <a href="index.html" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <span>OPEN GALLERY — MUSEO 3D INTERACTIVO</span>
+            <a href="#mapa-home">VOLVER AL MAPA ↑</a>
+        </div>
+    </footer>
+
+    <script>
+        // Real architectural spots matching Open Gallery 3D coordinates
+        const MAP_SPOTS = [
+            {
+                id: 'atrio', code: '00 · ATRIO CENTRAL', tag: 'INICIO',
+                title: 'ATRIO CENTRAL',
+                desc: 'Punto de partida abierto y luminoso rodeado por 4 bancas de contemplación. Desde aquí nacen los recorridos hacia las salas, los pasillos y el Jardín Exterior.',
+                location: 'Centro (0, 0)', action: 'Explorar · Sentarse',
+                category: ['all', 'bench'], svgX: 280, svgY: 438, worldX: 0, worldZ: 5,
+                artSvg: '<svg viewBox="0 0 180 70"><rect x="20" y="50" width="140" height="4" fill="currentColor" opacity="0.2"/><rect x="44" y="34" width="28" height="4" fill="currentColor"/><rect x="108" y="34" width="28" height="4" fill="currentColor"/><circle cx="90" cy="28" r="5" fill="#e62e5c"/></svg>'
+            },
+            {
+                id: 'onda', code: '01 · SALA DEL ESTANQUE', tag: 'ESCULTURA',
+                title: 'ONDA PERPETUA',
+                desc: 'Doble onda sinusoidal en crescendo (desde perlas diminutas hasta una gran esfera en degradado) suspendida sobre el estanque de agua animado.',
+                location: 'Sala SE (22, 22)', action: 'Editar · Pintar · Observar',
+                category: ['all', 'sculpture'], svgX: 388, svgY: 532, worldX: 22.5, worldZ: 22.5,
+                artSvg: '<svg viewBox="0 0 180 70"><circle cx="30" cy="40" r="3" fill="currentColor"/><circle cx="52" cy="30" r="6" fill="#e62e5c"/><circle cx="76" cy="36" r="10" fill="currentColor"/><circle cx="102" cy="32" r="15" fill="#e62e5c"/><circle cx="128" cy="38" r="9" fill="currentColor"/><circle cx="150" cy="34" r="4" fill="#e62e5c"/></svg>'
+            },
+            {
+                id: 'nucleo', code: '02 · SALA NOROESTE', tag: 'ESCULTURA',
+                title: 'NÚCLEO EN ÓRBITA',
+                desc: 'Nudo escultórico blanco monumental abrazando un núcleo obsidiana con una constelación delicada de micro-satélites carmesí.',
+                location: 'Sala NO (-22, -22)', action: 'Editar · Pintar · Observar',
+                category: ['all', 'sculpture'], svgX: 172, svgY: 348, worldX: -22.5, worldZ: -22.5,
+                artSvg: '<svg viewBox="0 0 180 70"><ellipse cx="90" cy="36" rx="34" ry="20" fill="none" stroke="currentColor" stroke-width="5" opacity="0.28"/><circle cx="90" cy="36" r="14" fill="currentColor"/><circle cx="56" cy="24" r="3.5" fill="#e62e5c"/><circle cx="126" cy="44" r="4" fill="#e62e5c"/><circle cx="90" cy="14" r="2.5" fill="currentColor"/></svg>'
+            },
+            {
+                id: 'espiral', code: '03 · ALA OESTE', tag: 'ESCULTURA',
+                title: 'ESPIRAL CINÉTICA',
+                desc: 'Hélice cónica de barras negras rotadas en espiral que se afinan progresivamente hacia arriba con terminales rosas y flores blancas.',
+                location: 'Ala Oeste (-22, 7)', action: 'Editar · Pintar · Observar',
+                category: ['all', 'sculpture'], svgX: 172, svgY: 468, worldX: -22.5, worldZ: 7.5,
+                artSvg: '<svg viewBox="0 0 180 70"><line x1="62" y1="54" x2="118" y2="54" stroke="currentColor" stroke-width="4"/><circle cx="62" cy="54" r="5" fill="#e62e5c"/><line x1="70" y1="42" x2="110" y2="42" stroke="currentColor" stroke-width="3.5"/><circle cx="110" cy="42" r="4.5" fill="#e62e5c"/><line x1="76" y1="30" x2="104" y2="30" stroke="currentColor" stroke-width="3"/><circle cx="76" cy="30" r="3.5" fill="#e62e5c"/><line x1="82" y1="18" x2="98" y2="18" stroke="currentColor" stroke-width="2.5"/><circle cx="98" cy="18" r="3" fill="#e62e5c"/></svg>'
+            },
+            {
+                id: 'dialogo', code: '04 · ALA ESTE', tag: 'ESCULTURA',
+                title: 'DIÁLOGO EN CURVA',
+                desc: 'Dos arcos enfrentados en contrapunto invertido de escalas (de gigante a micro y viceversa) convergiendo hacia una estrella superior.',
+                location: 'Ala Este (22, -7)', action: 'Editar · Pintar · Observar',
+                category: ['all', 'sculpture'], svgX: 388, svgY: 408, worldX: 22.5, worldZ: -7.5,
+                artSvg: '<svg viewBox="0 0 180 70"><circle cx="64" cy="54" r="9" fill="currentColor"/><circle cx="72" cy="38" r="5" fill="currentColor"/><circle cx="80" cy="24" r="2.5" fill="currentColor"/><circle cx="116" cy="54" r="2.5" fill="#e62e5c"/><circle cx="108" cy="38" r="5.5" fill="#e62e5c"/><circle cx="100" cy="24" r="9" fill="#e62e5c"/><circle cx="90" cy="12" r="4" fill="currentColor" opacity="0.5"/></svg>'
+            },
+            {
+                id: 'constelacion', code: '05 · PASILLO SUR', tag: 'PASILLO',
+                title: 'CONSTELACIÓN EN EQUILIBRIO',
+                desc: 'Ubicada en el corredor sur entre los cuadros de galería: tensión tipo reloj de arena entre un bloque oscuro masivo, dos puntos mínimos y una esfera flotante.',
+                location: 'Pasillo Sur (0, 39)', action: 'Escultura · Cuadros JPG/PNG',
+                category: ['all', 'sculpture', 'corridor', 'frame'], svgX: 280, svgY: 594, worldX: 0, worldZ: 39.5,
+                artSvg: '<svg viewBox="0 0 180 70"><circle cx="90" cy="52" r="13" fill="currentColor"/><circle cx="90" cy="36" r="2.5" fill="#e62e5c"/><circle cx="90" cy="20" r="11" fill="#e62e5c" opacity="0.85"/><circle cx="116" cy="28" r="3" fill="currentColor"/></svg>'
+            },
+            {
+                id: 'columna', code: '06 · PASILLO OESTE', tag: 'PASILLO',
+                title: 'COLUMNA INFINITA',
+                desc: 'Tótem vertical en el corredor oeste que marca toda la perspectiva junto a una banca de contemplación y los cuadros del muro perimetral.',
+                location: 'Pasillo Oeste (-39, -15)', action: 'Sentarse · Observar · Cuadros',
+                category: ['all', 'sculpture', 'corridor', 'bench', 'frame'], svgX: 94, svgY: 378, worldX: -39.5, worldZ: -15,
+                artSvg: '<svg viewBox="0 0 180 70"><rect x="66" y="54" width="48" height="5" rx="2" fill="currentColor" opacity="0.35"/><circle cx="90" cy="46" r="3" fill="currentColor"/><rect x="62" y="34" width="56" height="6" rx="2" fill="#e62e5c"/><circle cx="90" cy="26" r="3" fill="currentColor"/><rect x="74" y="15" width="32" height="5" rx="2" fill="currentColor" opacity="0.6"/></svg>'
+            },
+            {
+                id: 'cascada', code: '07 · PASILLO ESTE', tag: 'PASILLO',
+                title: 'CASCADA DE PÉTALOS',
+                desc: 'Cinta diagonal de flores escultóricas en el pasillo este que asciende desde una gran flor base hasta micro-pétalos flotantes.',
+                location: 'Pasillo Este (39, 10)', action: 'Sentarse · Observar · Cuadros',
+                category: ['all', 'sculpture', 'corridor', 'bench', 'frame'], svgX: 466, svgY: 478, worldX: 39.5, worldZ: 10,
+                artSvg: '<svg viewBox="0 0 180 70"><circle cx="64" cy="50" r="13" fill="currentColor" opacity="0.25"/><circle cx="84" cy="39" r="9" fill="#e62e5c"/><circle cx="102" cy="28" r="6" fill="currentColor"/><circle cx="118" cy="19" r="3.5" fill="#e62e5c"/></svg>'
+            },
+            {
+                id: 'eclipse', code: '08 · PASILLO NORTE', tag: 'PASILLO',
+                title: 'ECLIPSE',
+                desc: 'Halo graduado de 14 perlas blancas en el corredor norte, acompañando el camino hacia la gran puerta de salida al jardín.',
+                location: 'Pasillo Norte (-18, -39)', action: 'Escultura · Acceso al Jardín',
+                category: ['all', 'sculpture', 'corridor'], svgX: 194, svgY: 282, worldX: -18, worldZ: -39.5,
+                artSvg: '<svg viewBox="0 0 180 70"><circle cx="90" cy="35" r="24" fill="none" stroke="currentColor" stroke-dasharray="3 5" stroke-width="2.5" opacity="0.5"/><circle cx="95" cy="35" r="14" fill="#e62e5c" opacity="0.8"/><circle cx="87" cy="35" r="13" fill="currentColor"/></svg>'
+            },
+            {
+                id: 'puerta', code: 'PORTAL NORTE', tag: 'PUERTA AUTOMÁTICA',
+                title: 'PUERTA AL JARDÍN EXTERIOR',
+                desc: 'Puerta doble monumental en gris arquitectónico de 10 m de ancho que se abre automáticamente al acercarte, conectando el museo interior con el aire libre.',
+                location: 'Muro Norte (0, -50)', action: 'Apertura automática',
+                category: ['all', 'garden'], svgX: 280, svgY: 240, worldX: 0, worldZ: -44,
+                artSvg: '<svg viewBox="0 0 180 70"><rect x="46" y="14" width="38" height="44" fill="currentColor" opacity="0.35"/><rect x="96" y="14" width="38" height="44" fill="currentColor" opacity="0.35"/><path d="M84 36 L68 36 M96 36 L112 36" stroke="#e62e5c" stroke-width="2.5"/></svg>'
+            },
+            {
+                id: 'jardin', code: '09 · JARDÍN EXTERIOR', tag: 'EXTERIOR',
+                title: 'JARDÍN DE CONTEMPLACIÓN',
+                desc: 'Espacio al aire libre al final del recorrido: pradera verde, pasarela de piedra blanca, estanque espejo con puente flotante, 18 árboles, arco minimalista y 6 bancas.',
+                location: 'Exterior Norte (0, -70)', action: 'Sentarse · Colocar .OBJ · Foto',
+                category: ['all', 'garden', 'bench'], svgX: 280, svgY: 135, worldX: 0, worldZ: -70,
+                artSvg: '<svg viewBox="0 0 180 70"><rect x="30" y="42" width="120" height="14" rx="2" fill="rgba(14,165,233,0.35)"/><circle cx="54" cy="26" r="12" fill="#7a9a65"/><circle cx="126" cy="24" r="11" fill="#f49bb4"/><rect x="82" y="38" width="16" height="22" fill="currentColor" opacity="0.2"/></svg>'
+            }
+        ];
+
+        let activeSpotIdx = 0;
+        let activeAtmo = 'day';
+        let activeFilter = 'all';
+        let tourInterval = null;
+
+        const hotspotsGroup = document.getElementById('map-hotspots');
+        const visitorMarker = document.getElementById('visitor-marker');
+        const visitorPath = document.getElementById('visitor-path');
+        const spotPillsEl = document.getElementById('quick-spot-pills');
+        const coordsReadout = document.getElementById('map-coords-readout');
+
+        let currentVisX = 280;
+        let currentVisY = 456;
+
+        // Build SVG Hotspots & Quick Directory Pills
+        MAP_SPOTS.forEach((spot, idx) => {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'hotspot-node');
+            g.setAttribute('data-idx', idx);
+            g.setAttribute('tabindex', '0');
+            g.setAttribute('role', 'button');
+            g.setAttribute('aria-label', `${spot.title} — ${spot.location}`);
+
+            const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            ring.setAttribute('cx', spot.svgX);
+            ring.setAttribute('cy', spot.svgY);
+            ring.setAttribute('r', spot.id === 'puerta' ? '12' : '14');
+            ring.setAttribute('class', 'hotspot-ring');
+
+            const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            dot.setAttribute('cx', spot.svgX);
+            dot.setAttribute('cy', spot.svgY);
+            dot.setAttribute('r', spot.id === 'puerta' ? '6' : '7');
+            dot.setAttribute('class', `hotspot-dot ${spot.id === 'puerta' ? 'dot-door' : (spot.id === 'jardin' ? 'dot-garden' : '')}`);
+
+            const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label.setAttribute('x', spot.svgX);
+            label.setAttribute('y', spot.svgY + 21);
+            label.setAttribute('text-anchor', 'middle');
+            label.setAttribute('class', 'hotspot-num');
+            label.textContent = spot.code.split(' · ')[0];
+
+            g.appendChild(ring);
+            g.appendChild(dot);
+            g.appendChild(label);
+
+            g.addEventListener('click', () => { stopTour(); selectSpot(idx); });
+            g.addEventListener('mouseenter', () => { if (!tourInterval) selectSpot(idx); });
+            g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopTour(); selectSpot(idx); } });
+            hotspotsGroup.appendChild(g);
+
+            // Quick pill
+            const pill = document.createElement('button');
+            pill.className = 'spot-pill';
+            pill.dataset.idx = idx;
+            pill.textContent = spot.title;
+            pill.addEventListener('click', () => { stopTour(); selectSpot(idx); });
+            spotPillsEl.appendChild(pill);
+        });
+
+        function buildEnterUrl(spot) {
+            const params = new URLSearchParams();
+            params.set('x', spot.worldX);
+            params.set('z', spot.worldZ);
+            if (activeAtmo !== 'day') params.set('atmo', activeAtmo);
+            return `index.html?${params.toString()}`;
+        }
+
+        function selectSpot(idx) {
+            activeSpotIdx = ((idx % MAP_SPOTS.length) + MAP_SPOTS.length) % MAP_SPOTS.length;
+            const spot = MAP_SPOTS[activeSpotIdx];
+
+            document.querySelectorAll('.hotspot-node').forEach(n => {
+                n.classList.toggle('active', Number(n.dataset.idx) === activeSpotIdx);
+            });
+            document.querySelectorAll('.spot-pill').forEach(p => {
+                p.classList.toggle('active', Number(p.dataset.idx) === activeSpotIdx);
+            });
+
+            // Smoothly animate visitor cone & path
+            const angle = Math.atan2(spot.svgY - currentVisY, spot.svgX - currentVisX) * (180 / Math.PI) + 90;
+            visitorPath.setAttribute('d', `M ${currentVisX} ${currentVisY} L ${spot.svgX} ${spot.svgY}`);
+            visitorMarker.setAttribute('transform', `translate(${spot.svgX}, ${spot.svgY}) rotate(${isFinite(angle) ? Math.round(angle) : 0})`);
+            currentVisX = spot.svgX;
+            currentVisY = spot.svgY;
+
+            // Update Inspector Panel
+            document.getElementById('ins-code').textContent = spot.code;
+            document.getElementById('ins-tag').textContent = spot.tag;
+            document.getElementById('ins-title').textContent = spot.title;
+            document.getElementById('ins-desc').textContent = spot.desc;
+            document.getElementById('ins-location').textContent = spot.location;
+            document.getElementById('ins-action').textContent = spot.action;
+            document.getElementById('ins-preview').innerHTML = spot.artSvg;
+            coordsReadout.textContent = `X ${Math.round(spot.worldX)} · Z ${Math.round(spot.worldZ)}`;
+
+            const url = buildEnterUrl(spot);
+            document.getElementById('ins-enter-link').href = url;
+        }
+
+        // Prev / Next buttons
+        document.getElementById('btn-prev-spot').addEventListener('click', () => { stopTour(); selectSpot(activeSpotIdx - 1); });
+        document.getElementById('btn-next-spot').addEventListener('click', () => { stopTour(); selectSpot(activeSpotIdx + 1); });
+
+        // Guided Tour Playback
+        const btnTour = document.getElementById('btn-tour');
+        function stopTour() {
+            if (tourInterval) {
+                clearInterval(tourInterval);
+                tourInterval = null;
+                btnTour.classList.remove('active');
+                btnTour.textContent = '▶ RECORRIDO GUIADO';
+            }
+        }
+        btnTour.addEventListener('click', () => {
+            if (tourInterval) {
+                stopTour();
+            } else {
+                btnTour.classList.add('active');
+                btnTour.textContent = '❚❚ PAUSAR RECORRIDO';
+                selectSpot(activeSpotIdx + 1);
+                tourInterval = setInterval(() => selectSpot(activeSpotIdx + 1), 2400);
+            }
+        });
+
+        // Layer Filter Chips
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                activeFilter = chip.dataset.filter;
+                document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c === chip));
+
+                document.querySelectorAll('.hotspot-node').forEach(node => {
+                    const spot = MAP_SPOTS[Number(node.dataset.idx)];
+                    const match = activeFilter === 'all' || spot.category.includes(activeFilter);
+                    node.classList.toggle('dimmed', !match);
+                });
+
+                document.getElementById('layer-frames').classList.toggle('emphasized', activeFilter === 'frame');
+                document.getElementById('layer-benches').classList.toggle('emphasized', activeFilter === 'bench');
+
+                const firstMatchIdx = MAP_SPOTS.findIndex(s => activeFilter === 'all' || s.category.includes(activeFilter));
+                if (firstMatchIdx !== -1) selectSpot(firstMatchIdx);
+            });
+        });
+
+        // Atmosphere Theme Switcher (Day / Sunset / Night)
+        document.querySelectorAll('.atmo-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeAtmo = btn.dataset.atmo;
+                document.body.setAttribute('data-atmo', activeAtmo);
+                document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
+                const baseHref = activeAtmo === 'day' ? 'index.html' : `index.html?atmo=${activeAtmo}`;
+                document.getElementById('nav-enter-btn').href = baseHref;
+                document.getElementById('footer-enter-btn').href = baseHref;
+                document.getElementById('ins-enter-link').href = buildEnterUrl(MAP_SPOTS[activeSpotIdx]);
+            });
+        });
+
+        // Interactive Controls Tabs
+        const CONTROLS_DATA = {
+            move: [
+                ['W A S D / Flechas', 'Caminar por salas, pasillos y jardín exterior'],
+                ['Shift', 'Correr · Bajar en modo vuelo'],
+                ['Espacio', 'Saltar · Subir en modo vuelo'],
+                ['F', 'Activar o salir del modo vuelo libre'],
+                ['Clic Izq / E (en banca)', 'Sentarse a contemplar el espacio (360°)']
+            ],
+            create: [
+                ['1–8 / Rueda', 'Elegir entre 7 formas + tu modelo .OBJ'],
+                ['Clic Izq', 'Colocar forma · Pintar con Spray · Subir foto a cuadro'],
+                ['C', 'Cambiar color al vuelo (incluye degradado)'],
+                ['R', 'Rotar vista previa antes de colocar'],
+                ['U', 'Abrir importador de modelos 3D (.OBJ)'],
+                ['Ctrl + Z', 'Deshacer última colocación, edición o borrado']
+            ],
+            edit: [
+                ['Clic Izq / E (en objeto)', 'Abrir menú de edición sobre cualquier pieza'],
+                ['Arrastrar / WASD', 'Mover el objeto horizontalmente según tu cámara'],
+                ['Clic Der Arrastrar / Espacio-Ctrl', 'Subir o bajar el objeto en altura (Y)'],
+                ['Rueda / + −', 'Escalar el objeto suavemente (0.2x a 15x)'],
+                ['Q / R (o Shift+Rueda)', 'Rotar el objeto a izquierda o derecha'],
+                ['Supr / Clic Der', 'Eliminar pieza (con historial Deshacer)']
+            ],
+            museum: [
+                ['M', 'Abrir mapa completo y teletransportarte con un clic'],
+                ['L', 'Cambiar iluminación: Día / Atardecer / Noche'],
+                ['V', 'Activar o silenciar paisaje sonoro ambiental'],
+                ['H', 'Modo contemplación (ocultar toda la interfaz)'],
+                ['P', 'Descargar postal fotográfica limpia en PNG'],
+                ['T', 'Abrir chat multijugador en tiempo real']
+            ]
+        };
+
+        const controlsPanel = document.getElementById('controls-panel');
+        function renderControlsTab(tabKey) {
+            const list = CONTROLS_DATA[tabKey] || CONTROLS_DATA.move;
+            controlsPanel.innerHTML = list.map(([k, desc]) =>
+                `<div class="ctrl-item"><kbd>${k}</kbd><span>${desc}</span></div>`
+            ).join('');
+        }
+        document.querySelectorAll('.ctrl-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.ctrl-tab').forEach(t => t.classList.toggle('active', t === tab));
+                renderControlsTab(tab.dataset.tab);
+            });
+        });
+
+        // Init
+        selectSpot(0);
+        renderControlsTab('move');
+    </script>
+</body>
+</html>
