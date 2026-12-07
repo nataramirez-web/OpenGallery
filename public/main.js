@@ -1644,7 +1644,7 @@ function closeFrameUploadModal(relock = true) {
 }
 
 function processFrameImageFile(file) {
-    if (!file || !activeUploadFrame) return;
+    if (!file || !activeUploadFrame || !activeUploadFrame.userData) return;
     const validTypes = ['image/jpeg', 'image/png'];
     const validExt = /\.(jpe?g|png)$/i.test(file.name || '');
     if (!validTypes.includes(file.type) && !validExt) {
@@ -1652,9 +1652,16 @@ function processFrameImageFile(file) {
         return;
     }
 
+    // Capture frame metadata synchronously so closing the modal mid-decode never throws
+    const targetFrame = activeUploadFrame;
+    const fid = targetFrame.userData.frameId;
+    const frameNumber = targetFrame.userData.frameNumber;
+
     const reader = new FileReader();
+    reader.onerror = () => showToast('NO SE PUDO LEER LA IMAGEN');
     reader.onload = (ev) => {
         const img = new Image();
+        img.onerror = () => showToast('IMAGEN NO VÁLIDA O DAÑADA');
         img.onload = () => {
             // Fit image cleanly inside a crisp 5:6 museum canvas with white passe-partout margin
             const targetW = 750;
@@ -1679,12 +1686,13 @@ function processFrameImageFile(file) {
             ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
             const compressedUrl = off.toDataURL('image/jpeg', 0.88);
-            const fid = activeUploadFrame.userData.frameId;
             applyImageToFrame(fid, compressedUrl, true);
-            framePreviewImg.src = compressedUrl;
-            framePreviewImg.classList.remove('hidden');
-            frameDropzoneEmpty.classList.add('hidden');
-            showToast(`IMAGEN SUBIDA AL CUADRO #${String(activeUploadFrame.userData.frameNumber).padStart(2, '0')}`);
+            if (activeUploadFrame === targetFrame) {
+                framePreviewImg.src = compressedUrl;
+                framePreviewImg.classList.remove('hidden');
+                frameDropzoneEmpty.classList.add('hidden');
+            }
+            showToast(`IMAGEN SUBIDA AL CUADRO #${String(frameNumber).padStart(2, '0')}`);
         };
         img.src = ev.target.result;
     };
