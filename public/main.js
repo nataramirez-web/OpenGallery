@@ -2533,61 +2533,196 @@ document.addEventListener('contextmenu', (e) => {
     }
 });
 
-// --- Organic Shape Geometries ---
-const flowerShape = new THREE.Shape();
-for (let i = 0; i <= 64; i++) {
-    const theta = (i / 64) * Math.PI * 2;
-    const r = 0.15 + 0.1 * Math.cos(4 * theta);
-    const x = Math.cos(theta) * r;
-    const y = Math.sin(theta) * r;
-    if (i === 0) flowerShape.moveTo(x, y);
-    else flowerShape.lineTo(x, y);
+// --- High-Resolution Sculptural 3D Organic Geometries ---
+function normalizePlanarUVs(geo) {
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const spanX = Math.max(1e-5, bb.max.x - bb.min.x);
+    const spanY = Math.max(1e-5, bb.max.y - bb.min.y);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    if (uv) {
+        for (let i = 0; i < pos.count; i++) {
+            const u = (pos.getX(i) - bb.min.x) / spanX;
+            const v = (pos.getY(i) - bb.min.y) / spanY;
+            uv.setXY(i, u, v);
+        }
+        uv.needsUpdate = true;
+    }
+    return geo;
 }
-const flowerGeo = new THREE.ExtrudeGeometry(flowerShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 16, steps: 2, bevelSize: 0.05, bevelThickness: 0.08 });
-flowerGeo.center();
-flowerGeo.computeBoundingBox();
 
-const leafGeo = new THREE.TorusKnotGeometry(0.2, 0.08, 128, 32, 2, 5);
-leafGeo.computeBoundingBox();
+// 1. FLOR: Volumetric 3D 5-petal sculpted organic blossom with soft cupping & petal ribs
+function createSculptedFlowerGeometry() {
+    const geo = new THREE.SphereGeometry(1, 128, 64);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const rho = Math.hypot(x, y);
+        const theta = Math.atan2(y, x);
+        const petalWave = 0.5 + 0.5 * Math.cos(5 * theta);
+        const petalR = 0.52 + 0.48 * Math.pow(petalWave, 0.72);
+        const rib = 1.0 + 0.2 * Math.pow(petalWave, 1.35) * Math.sin(Math.min(1, rho) * Math.PI);
+        const centerDimple = 1.0 - 0.16 * Math.exp(-rho * rho * 9.0);
+        const cup = 0.022 * Math.pow(rho, 2.1) * petalWave;
 
-const sphereGeo = new THREE.SphereGeometry(0.3, 64, 64);
+        const nx = x * petalR * 0.315;
+        const ny = y * petalR * 0.315;
+        const nz = z * 0.125 * rib * centerDimple + cup;
+        pos.setXYZ(i, nx, ny, nz);
+    }
+    pos.needsUpdate = true;
+    geo.center();
+    geo.computeVertexNormals();
+    return normalizePlanarUVs(geo);
+}
+
+// 2. HOJA / NUDO: Sculpted (2, 5) torus knot with organic variable thickness & subtle fluting
+function createSculptedLeafKnotGeometry() {
+    const radius = 0.2;
+    const tube = 0.078;
+    const tubularSegments = 220;
+    const radialSegments = 40;
+    const p = 2;
+    const q = 5;
+    const geo = new THREE.TorusKnotGeometry(radius, tube, tubularSegments, radialSegments, p, q);
+    const pos = geo.attributes.position;
+    const stride = radialSegments + 1;
+
+    for (let i = 0; i <= tubularSegments; i++) {
+        const u = (i / tubularSegments) * p * Math.PI * 2;
+        const cu = Math.cos(u);
+        const su = Math.sin(u);
+        const quOverP = (q / p) * u;
+        const cs = Math.cos(quOverP);
+        const cx = radius * (2 + cs) * 0.5 * cu;
+        const cy = radius * (2 + cs) * 0.5 * su;
+        const cz = radius * Math.sin(quOverP) * 0.5;
+
+        // C-infinity periodic breathing thickness around the closed knot
+        const breath = 0.82 + 0.28 * Math.pow(0.5 + 0.5 * Math.cos(quOverP), 1.25);
+
+        for (let j = 0; j <= radialSegments; j++) {
+            const idx = i * stride + j;
+            const v = (j / radialSegments) * Math.PI * 2;
+            const flute = 1.0 + 0.075 * Math.cos(3 * v);
+            const scale = breath * flute;
+
+            const dx = pos.getX(idx) - cx;
+            const dy = pos.getY(idx) - cy;
+            const dz = pos.getZ(idx) - cz;
+            pos.setXYZ(idx, cx + dx * scale, cy + dy * scale, cz + dz * scale);
+        }
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    return geo;
+}
+
+// 3. CORAZÓN: Smooth 3D inflated pillow-sculpted heart with soft cleft & tapered tip
+function createSculptedHeartGeometry() {
+    const geo = new THREE.SphereGeometry(1, 112, 64);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const rho = Math.hypot(x, y);
+        const t = Math.atan2(x, y); // 0 at top cleft, +-PI at bottom tip
+
+        const sinT = Math.sin(t);
+        const hx = 15.2 * sinT * sinT * sinT + 1.1 * sinT;
+        const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.2;
+
+        const cleftSoften = 1.0 - 0.2 * Math.exp(-t * t * 3.8) * rho;
+        const tipTaper = 1.0 - 0.14 * Math.exp(-Math.pow(Math.abs(t) - Math.PI, 2) * 3.0) * rho;
+
+        const nx = rho * (hx / 51.0);
+        const ny = rho * (hy / 51.0);
+        const nz = z * 0.14 * cleftSoften * tipTaper;
+        pos.setXYZ(i, nx, ny, nz);
+    }
+    pos.needsUpdate = true;
+    geo.center();
+    geo.computeVertexNormals();
+    return normalizePlanarUVs(geo);
+}
+
+// 4. ESTRELLA: Biconvex 6-pointed sculptural 3D star with smooth axial ridges along each arm
+function createSculptedStarGeometry() {
+    const geo = new THREE.SphereGeometry(1, 144, 64);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const rho = Math.hypot(x, y);
+        const theta = Math.atan2(y, x);
+        const spike = Math.pow(0.5 + 0.5 * Math.cos(6 * theta), 1.85);
+        const rStar = 0.13 + 0.215 * spike;
+        const ridge = 1.0 + 0.3 * spike * Math.sin(Math.min(1, rho) * Math.PI);
+
+        const nx = x * rStar;
+        const ny = y * rStar;
+        const nz = z * 0.125 * ridge;
+        pos.setXYZ(i, nx, ny, nz);
+    }
+    pos.needsUpdate = true;
+    geo.center();
+    geo.computeVertexNormals();
+    return normalizePlanarUVs(geo);
+}
+
+// 5. BARRA: Architectural sculpted capsule with smooth hemispherical caps & subtle entasis
+function createSculptedStickGeometry() {
+    const pts = [];
+    const capR = 0.046;
+    const midR = 0.056;
+    const halfLen = 0.5;
+    const bodyHalf = halfLen - capR;
+    const capSteps = 10;
+    const bodySteps = 14;
+
+    // Lower hemisphere (-halfLen .. -bodyHalf)
+    for (let i = 0; i <= capSteps; i++) {
+        const a = -Math.PI / 2 + (i / capSteps) * (Math.PI / 2);
+        const r = Math.max(0.0001, Math.cos(a) * capR);
+        const y = -bodyHalf + Math.sin(a) * capR;
+        pts.push(new THREE.Vector2(r, y));
+    }
+    // Gently swelling entasis shaft (-bodyHalf .. +bodyHalf)
+    for (let i = 1; i < bodySteps; i++) {
+        const t = i / bodySteps;
+        const y = -bodyHalf + t * (bodyHalf * 2);
+        const entasis = Math.sin(t * Math.PI);
+        const r = capR + (midR - capR) * Math.pow(entasis, 0.85);
+        pts.push(new THREE.Vector2(r, y));
+    }
+    // Upper hemisphere (+bodyHalf .. +halfLen)
+    for (let i = 0; i <= capSteps; i++) {
+        const a = (i / capSteps) * (Math.PI / 2);
+        const r = Math.max(0.0001, Math.cos(a) * capR);
+        const y = bodyHalf + Math.sin(a) * capR;
+        pts.push(new THREE.Vector2(r, y));
+    }
+
+    const geo = new THREE.LatheGeometry(pts, 36);
+    geo.rotateZ(Math.PI / 2);
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    return geo;
+}
+
+const flowerGeo = createSculptedFlowerGeometry();
+const leafGeo = createSculptedLeafKnotGeometry();
+const sphereGeo = new THREE.SphereGeometry(0.3, 72, 56);
 sphereGeo.computeBoundingBox();
-
-const heartShape = new THREE.Shape();
-heartShape.moveTo(0, 0.1);
-heartShape.bezierCurveTo(0, 0.1, -0.05, 0, -0.15, 0);
-heartShape.bezierCurveTo(-0.3, 0, -0.3, 0.2, -0.3, 0.2);
-heartShape.bezierCurveTo(-0.3, 0.35, -0.15, 0.45, 0, 0.6);
-heartShape.bezierCurveTo(0.15, 0.45, 0.3, 0.35, 0.3, 0.2);
-heartShape.bezierCurveTo(0.3, 0.2, 0.3, 0, 0.15, 0);
-heartShape.bezierCurveTo(0.05, 0, 0, 0.1, 0, 0.1);
-const heartGeo = new THREE.ExtrudeGeometry(heartShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 8, steps: 2, bevelSize: 0.05, bevelThickness: 0.05 });
-heartGeo.center();
-heartGeo.rotateZ(Math.PI);
-heartGeo.computeBoundingBox();
-
-const starShape = new THREE.Shape();
-const numPoints = 6;
-const outerR = 0.3;
-const innerR = 0.12;
-for (let i = 0; i < numPoints; i++) {
-    const theta = (i * 2 * Math.PI) / numPoints;
-    const nextTheta = ((i + 1) * 2 * Math.PI) / numPoints;
-    const midTheta = (theta + nextTheta) / 2;
-    const p0x = Math.cos(theta) * outerR;
-    const p0y = Math.sin(theta) * outerR;
-    const p1x = Math.cos(nextTheta) * outerR;
-    const p1y = Math.sin(nextTheta) * outerR;
-    if (i === 0) starShape.moveTo(p0x, p0y);
-    starShape.quadraticCurveTo(Math.cos(midTheta) * (innerR * 0.5), Math.sin(midTheta) * (innerR * 0.5), p1x, p1y);
-}
-const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.1, bevelEnabled: true, bevelSegments: 16, steps: 2, bevelSize: 0.04, bevelThickness: 0.08 });
-starGeo.center();
-starGeo.computeBoundingBox();
-
-const stickGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 16);
-stickGeo.rotateZ(Math.PI / 2);
-stickGeo.computeBoundingBox();
+const heartGeo = createSculptedHeartGeometry();
+const starGeo = createSculptedStarGeometry();
+const stickGeo = createSculptedStickGeometry();
 
 const sprayGeo = new THREE.PlaneGeometry(1, 1);
 sprayGeo.rotateX(-Math.PI / 2);
@@ -2606,14 +2741,18 @@ const geometries = {
 // --- Procedural Textures ---
 function getGradientTexture() {
     const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 256;
+    canvas.width = 512; canvas.height = 512;
     const ctx = canvas.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 256, 256);
-    grad.addColorStop(0, '#ff3366');
-    grad.addColorStop(1, '#ffaa00');
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    grad.addColorStop(0, '#e62e5c');
+    grad.addColorStop(0.38, '#ff4d79');
+    grad.addColorStop(0.72, '#ff7e5f');
+    grad.addColorStop(1, '#ffc371');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(canvas);
+    ctx.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
 }
 const gradientTexture = getGradientTexture();
 
@@ -2668,12 +2807,14 @@ function getArtMaterial(colorHex, isSpray = false, opacity = 1.0) {
             alphaTest: 0.01
         });
     }
-    return new THREE.MeshStandardMaterial({
+    return new THREE.MeshPhysicalMaterial({
         color: isGradient ? 0xffffff : colorHex,
         map: isGradient ? gradientTexture : null,
-        metalness: 0.1,
-        roughness: 0.6,
-        envMapIntensity: 0.5
+        metalness: 0.08,
+        roughness: 0.36,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.24,
+        envMapIntensity: 0.85
     });
 }
 
