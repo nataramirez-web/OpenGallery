@@ -1629,6 +1629,29 @@ input[type=range]::-webkit-slider-runnable-track {
     color: #fff;
 }
 
+.postfx-select {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-family: 'Oswald', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    outline: none;
+    cursor: pointer;
+}
+
+.postfx-select:focus {
+    border-color: var(--highlight);
+}
+
+.postfx-select option {
+    background: #161820;
+    color: #fff;
+}
+
 .postfx-ctrl {
     display: flex;
     flex-direction: column;

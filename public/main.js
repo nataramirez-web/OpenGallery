@@ -348,20 +348,25 @@ const galleryFramesById = {};
 const museumWalls = [];
 const undoStack = [];
 
-// --- Post-Processing (Fixed SSAO, Bloom, FXAA & Live Controls) ---
+// --- Post-Processing (Scalable Ambient Occlusion SAOPass + Bloom + FXAA + Live Controls) ---
 let composer = null;
 let renderScenePass = null;
-let ssaoPass = null;
+let saoPass = null;
 let bloomPass = null;
 let fxaaPass = null;
 
 const POSTFX_DEFAULTS = {
-    ssaoEnabled: true,
-    ssaoOutput: 'default', // 'default' | 'ssao'
-    aoIntensity: 0.72,
-    kernelRadius: 2.4,
-    minDistance: 0.002,
-    maxDistance: 0.055,
+    saoEnabled: true,
+    saoOutput: 'default', // 'default' | 'beauty' | 'sao' | 'depth' | 'normal'
+    saoBias: 0.5,
+    saoIntensity: 0.14,
+    saoScale: 6.0,
+    saoKernelRadius: 48,
+    saoMinResolution: 0.0,
+    saoBlur: true,
+    saoBlurRadius: 8,
+    saoBlurStdDev: 4.0,
+    saoBlurDepthCutoff: 0.01,
     bloomEnabled: true,
     bloomStrength: 0.28,
     bloomThreshold: 0.92,
@@ -381,32 +386,27 @@ function initPostProcessing() {
         composer.setPixelRatio(dpr);
         composer.addPass(renderScenePass);
 
-        if (typeof THREE.SSAOPass !== 'undefined') {
+        if (typeof THREE.SAOPass !== 'undefined') {
             try {
                 const rtW = Math.max(1, Math.floor(window.innerWidth * dpr));
                 const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
-                ssaoPass = new THREE.SSAOPass(scene, camera, rtW, rtH);
-                ssaoPass.kernelRadius = postFxState.kernelRadius;
-                ssaoPass.minDistance = postFxState.minDistance;
-                ssaoPass.maxDistance = postFxState.maxDistance;
-                ssaoPass.output = THREE.SSAOPass.OUTPUT.Default;
+                // Matches Three.js webgl_postprocessing_sao.html (depthTexture=false, useNormals=true)
+                saoPass = new THREE.SAOPass(scene, camera, false, true, new THREE.Vector2(rtW, rtH));
+                saoPass.params.output = THREE.SAOPass.OUTPUT.Default;
+                saoPass.params.saoBias = postFxState.saoBias;
+                saoPass.params.saoIntensity = postFxState.saoIntensity;
+                saoPass.params.saoScale = postFxState.saoScale;
+                saoPass.params.saoKernelRadius = postFxState.saoKernelRadius;
+                saoPass.params.saoMinResolution = postFxState.saoMinResolution;
+                saoPass.params.saoBlur = postFxState.saoBlur;
+                saoPass.params.saoBlurRadius = postFxState.saoBlurRadius;
+                saoPass.params.saoBlurStdDev = postFxState.saoBlurStdDev;
+                saoPass.params.saoBlurDepthCutoff = postFxState.saoBlurDepthCutoff;
 
-                // Patch SSAO shader cleanly to support real-time AO intensity (0.0 .. 1.5)
-                if (ssaoPass.ssaoMaterial && ssaoPass.ssaoMaterial.fragmentShader) {
-                    const frag = ssaoPass.ssaoMaterial.fragmentShader;
-                    if (frag.includes('1.0 - occlusion') && !frag.includes('aoIntensity')) {
-                        ssaoPass.ssaoMaterial.uniforms.aoIntensity = { value: postFxState.aoIntensity };
-                        ssaoPass.ssaoMaterial.fragmentShader =
-                            'uniform float aoIntensity;\n' +
-                            frag.replace(/1\.0\s*-\s*occlusion/g, 'clamp( 1.0 - occlusion * aoIntensity, 0.0, 1.0 )');
-                        ssaoPass.ssaoMaterial.needsUpdate = true;
-                    }
-                }
-
-                // Isolate SSAO normal/depth pass from sky HDRI, fog, white particles, wireframes, and translucent overlays
-                // so floating particles and skybox never corrupt the occlusion buffer with dark streaks/artifacts
-                const origRenderOverride = ssaoPass.renderOverride.bind(ssaoPass);
-                ssaoPass.renderOverride = function(rendererRef, overrideMaterial, renderTarget, clearColor, clearAlpha) {
+                // Keep SAO depth & normal override passes clean by excluding sky HDRI, fog,
+                // floating white particles (THREE.Points), wireframes, and translucent overlays
+                const origRenderOverride = saoPass.renderOverride.bind(saoPass);
+                saoPass.renderOverride = function(rendererRef, overrideMaterial, renderTarget, clearColor, clearAlpha) {
                     const prevBg = scene.background;
                     const prevFog = scene.fog;
                     const hidden = [];
@@ -439,10 +439,10 @@ function initPostProcessing() {
                     }
                 };
 
-                composer.addPass(ssaoPass);
+                composer.addPass(saoPass);
             } catch (e) {
-                console.warn("SSAO Pass failed:", e);
-                ssaoPass = null;
+                console.warn("SAO Pass failed:", e);
+                saoPass = null;
             }
         }
 
@@ -2217,11 +2217,17 @@ document.getElementById('btn-done-obj-modal').addEventListener('click', () => cl
 // --- Post-Processing & General Lighting Control Drawer (Tecla G) ---
 const postFxPanel = document.getElementById('postfx-panel');
 const btnPostFx = document.getElementById('btn-postfx');
-const pfxSsaoEnabled = document.getElementById('pfx-ssao-enabled');
-const pfxAoIntensity = document.getElementById('pfx-ao-intensity');
-const pfxAoRadius = document.getElementById('pfx-ao-radius');
-const pfxAoMin = document.getElementById('pfx-ao-min');
-const pfxAoMax = document.getElementById('pfx-ao-max');
+const pfxSaoEnabled = document.getElementById('pfx-sao-enabled');
+const pfxSaoOutput = document.getElementById('pfx-sao-output');
+const pfxSaoIntensity = document.getElementById('pfx-sao-intensity');
+const pfxSaoBias = document.getElementById('pfx-sao-bias');
+const pfxSaoScale = document.getElementById('pfx-sao-scale');
+const pfxSaoRadius = document.getElementById('pfx-sao-radius');
+const pfxSaoMinRes = document.getElementById('pfx-sao-minres');
+const pfxSaoBlur = document.getElementById('pfx-sao-blur');
+const pfxSaoBlurRadius = document.getElementById('pfx-sao-blur-radius');
+const pfxSaoBlurStdDev = document.getElementById('pfx-sao-blur-stddev');
+const pfxSaoBlurCutoff = document.getElementById('pfx-sao-blur-cutoff');
 const pfxExposure = document.getElementById('pfx-exposure');
 const pfxAmbient = document.getElementById('pfx-ambient');
 const pfxHemi = document.getElementById('pfx-hemi');
@@ -2235,20 +2241,29 @@ const pfxFxaaEnabled = document.getElementById('pfx-fxaa-enabled');
 const pfxHdriEnv = document.getElementById('pfx-hdri-env');
 
 function applyPostFxSettings() {
-    if (ssaoPass) {
-        ssaoPass.enabled = postFxState.ssaoEnabled;
-        ssaoPass.kernelRadius = postFxState.kernelRadius;
-        ssaoPass.minDistance = postFxState.minDistance;
-        ssaoPass.maxDistance = postFxState.maxDistance;
-        ssaoPass.output = postFxState.ssaoOutput === 'ssao'
-            ? THREE.SSAOPass.OUTPUT.SSAO
-            : THREE.SSAOPass.OUTPUT.Default;
-        if (ssaoPass.ssaoMaterial && ssaoPass.ssaoMaterial.uniforms && ssaoPass.ssaoMaterial.uniforms.aoIntensity) {
-            ssaoPass.ssaoMaterial.uniforms.aoIntensity.value = postFxState.aoIntensity;
-        }
+    const isDebugOutput = postFxState.saoOutput === 'sao' || postFxState.saoOutput === 'depth' || postFxState.saoOutput === 'normal';
+    if (saoPass && typeof THREE.SAOPass !== 'undefined') {
+        const outputMap = {
+            default: THREE.SAOPass.OUTPUT.Default,
+            beauty: THREE.SAOPass.OUTPUT.Beauty,
+            sao: THREE.SAOPass.OUTPUT.SAO,
+            depth: THREE.SAOPass.OUTPUT.Depth,
+            normal: THREE.SAOPass.OUTPUT.Normal
+        };
+        saoPass.enabled = postFxState.saoEnabled;
+        saoPass.params.output = outputMap[postFxState.saoOutput] ?? THREE.SAOPass.OUTPUT.Default;
+        saoPass.params.saoBias = postFxState.saoBias;
+        saoPass.params.saoIntensity = postFxState.saoIntensity;
+        saoPass.params.saoScale = postFxState.saoScale;
+        saoPass.params.saoKernelRadius = postFxState.saoKernelRadius;
+        saoPass.params.saoMinResolution = postFxState.saoMinResolution;
+        saoPass.params.saoBlur = postFxState.saoBlur;
+        saoPass.params.saoBlurRadius = postFxState.saoBlurRadius;
+        saoPass.params.saoBlurStdDev = postFxState.saoBlurStdDev;
+        saoPass.params.saoBlurDepthCutoff = postFxState.saoBlurDepthCutoff;
     }
     if (bloomPass) {
-        bloomPass.enabled = postFxState.bloomEnabled && postFxState.ssaoOutput !== 'ssao';
+        bloomPass.enabled = postFxState.bloomEnabled && !isDebugOutput;
         bloomPass.strength = postFxState.bloomStrength;
         bloomPass.threshold = postFxState.bloomThreshold;
     }
@@ -2260,20 +2275,27 @@ function applyPostFxSettings() {
 
 function syncPostFxUI() {
     if (!postFxPanel) return;
-    pfxSsaoEnabled.checked = postFxState.ssaoEnabled;
-    pfxAoIntensity.value = postFxState.aoIntensity;
-    pfxAoRadius.value = postFxState.kernelRadius;
-    pfxAoMin.value = postFxState.minDistance;
-    pfxAoMax.value = postFxState.maxDistance;
+    pfxSaoEnabled.checked = postFxState.saoEnabled;
+    pfxSaoOutput.value = postFxState.saoOutput;
+    pfxSaoIntensity.value = postFxState.saoIntensity;
+    pfxSaoBias.value = postFxState.saoBias;
+    pfxSaoScale.value = postFxState.saoScale;
+    pfxSaoRadius.value = postFxState.saoKernelRadius;
+    pfxSaoMinRes.value = postFxState.saoMinResolution;
+    pfxSaoBlur.checked = postFxState.saoBlur;
+    pfxSaoBlurRadius.value = postFxState.saoBlurRadius;
+    pfxSaoBlurStdDev.value = postFxState.saoBlurStdDev;
+    pfxSaoBlurCutoff.value = postFxState.saoBlurDepthCutoff;
 
-    document.getElementById('val-ao-intensity').textContent = `${Math.round(postFxState.aoIntensity * 100)}%`;
-    document.getElementById('val-ao-radius').textContent = `${postFxState.kernelRadius.toFixed(1)} m`;
-    document.getElementById('val-ao-min').textContent = postFxState.minDistance.toFixed(4);
-    document.getElementById('val-ao-max').textContent = postFxState.maxDistance.toFixed(3);
+    document.getElementById('val-sao-intensity').textContent = postFxState.saoIntensity.toFixed(2);
+    document.getElementById('val-sao-bias').textContent = postFxState.saoBias.toFixed(2);
+    document.getElementById('val-sao-scale').textContent = postFxState.saoScale.toFixed(1);
+    document.getElementById('val-sao-radius').textContent = String(Math.round(postFxState.saoKernelRadius));
+    document.getElementById('val-sao-minres').textContent = postFxState.saoMinResolution.toFixed(2);
+    document.getElementById('val-sao-blur-radius').textContent = String(Math.round(postFxState.saoBlurRadius));
+    document.getElementById('val-sao-blur-stddev').textContent = postFxState.saoBlurStdDev.toFixed(1);
+    document.getElementById('val-sao-blur-cutoff').textContent = postFxState.saoBlurDepthCutoff.toFixed(3);
 
-    postFxPanel.querySelectorAll('.postfx-seg').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.ssaoMode === postFxState.ssaoOutput);
-    });
     postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.atmo === currentAtmosphere);
     });
@@ -2353,15 +2375,7 @@ if (postFxPanel) {
         applyPostFxSettings();
         setAtmosphere(currentAtmosphere, true);
         syncPostFxUI();
-        showToast('POSTPROCESADO E ILUMINACIÓN RESTABLECIDOS');
-    });
-
-    postFxPanel.querySelectorAll('.postfx-seg').forEach(btn => {
-        btn.addEventListener('click', () => {
-            postFxState.ssaoOutput = btn.dataset.ssaoMode;
-            applyPostFxSettings();
-            syncPostFxUI();
-        });
+        showToast('POSTPROCESADO SAO E ILUMINACIÓN RESTABLECIDOS');
     });
 
     postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
@@ -2370,28 +2384,56 @@ if (postFxPanel) {
         });
     });
 
-    pfxSsaoEnabled.addEventListener('change', () => {
-        postFxState.ssaoEnabled = pfxSsaoEnabled.checked;
+    pfxSaoEnabled.addEventListener('change', () => {
+        postFxState.saoEnabled = pfxSaoEnabled.checked;
         applyPostFxSettings();
     });
-    pfxAoIntensity.addEventListener('input', () => {
-        postFxState.aoIntensity = parseFloat(pfxAoIntensity.value);
-        document.getElementById('val-ao-intensity').textContent = `${Math.round(postFxState.aoIntensity * 100)}%`;
+    pfxSaoOutput.addEventListener('change', () => {
+        postFxState.saoOutput = pfxSaoOutput.value;
         applyPostFxSettings();
     });
-    pfxAoRadius.addEventListener('input', () => {
-        postFxState.kernelRadius = parseFloat(pfxAoRadius.value);
-        document.getElementById('val-ao-radius').textContent = `${postFxState.kernelRadius.toFixed(1)} m`;
+    pfxSaoIntensity.addEventListener('input', () => {
+        postFxState.saoIntensity = parseFloat(pfxSaoIntensity.value);
+        document.getElementById('val-sao-intensity').textContent = postFxState.saoIntensity.toFixed(2);
         applyPostFxSettings();
     });
-    pfxAoMin.addEventListener('input', () => {
-        postFxState.minDistance = parseFloat(pfxAoMin.value);
-        document.getElementById('val-ao-min').textContent = postFxState.minDistance.toFixed(4);
+    pfxSaoBias.addEventListener('input', () => {
+        postFxState.saoBias = parseFloat(pfxSaoBias.value);
+        document.getElementById('val-sao-bias').textContent = postFxState.saoBias.toFixed(2);
         applyPostFxSettings();
     });
-    pfxAoMax.addEventListener('input', () => {
-        postFxState.maxDistance = parseFloat(pfxAoMax.value);
-        document.getElementById('val-ao-max').textContent = postFxState.maxDistance.toFixed(3);
+    pfxSaoScale.addEventListener('input', () => {
+        postFxState.saoScale = parseFloat(pfxSaoScale.value);
+        document.getElementById('val-sao-scale').textContent = postFxState.saoScale.toFixed(1);
+        applyPostFxSettings();
+    });
+    pfxSaoRadius.addEventListener('input', () => {
+        postFxState.saoKernelRadius = parseFloat(pfxSaoRadius.value);
+        document.getElementById('val-sao-radius').textContent = String(Math.round(postFxState.saoKernelRadius));
+        applyPostFxSettings();
+    });
+    pfxSaoMinRes.addEventListener('input', () => {
+        postFxState.saoMinResolution = parseFloat(pfxSaoMinRes.value);
+        document.getElementById('val-sao-minres').textContent = postFxState.saoMinResolution.toFixed(2);
+        applyPostFxSettings();
+    });
+    pfxSaoBlur.addEventListener('change', () => {
+        postFxState.saoBlur = pfxSaoBlur.checked;
+        applyPostFxSettings();
+    });
+    pfxSaoBlurRadius.addEventListener('input', () => {
+        postFxState.saoBlurRadius = parseFloat(pfxSaoBlurRadius.value);
+        document.getElementById('val-sao-blur-radius').textContent = String(Math.round(postFxState.saoBlurRadius));
+        applyPostFxSettings();
+    });
+    pfxSaoBlurStdDev.addEventListener('input', () => {
+        postFxState.saoBlurStdDev = parseFloat(pfxSaoBlurStdDev.value);
+        document.getElementById('val-sao-blur-stddev').textContent = postFxState.saoBlurStdDev.toFixed(1);
+        applyPostFxSettings();
+    });
+    pfxSaoBlurCutoff.addEventListener('input', () => {
+        postFxState.saoBlurDepthCutoff = parseFloat(pfxSaoBlurCutoff.value);
+        document.getElementById('val-sao-blur-cutoff').textContent = postFxState.saoBlurDepthCutoff.toFixed(3);
         applyPostFxSettings();
     });
 

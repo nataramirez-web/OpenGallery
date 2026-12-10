@@ -39,9 +39,10 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SAOShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/DepthLimitedBlurShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/UnpackDepthRGBAShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SAOPass.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
 </head>
 <body>
@@ -400,51 +401,99 @@
         </div>
 
         <div class="postfx-scroll">
-            <!-- SECTION 1: AMBIENT OCCLUSION (SSAO) -->
+            <!-- SECTION 1: SCALABLE AMBIENT OCCLUSION (SAO — webgl_postprocessing_sao) -->
             <div class="postfx-section">
                 <div class="postfx-section-head">
-                    <span>AMBIENT OCCLUSION (SSAO)</span>
+                    <span>AMBIENT OCCLUSION (SAO)</span>
                     <label class="postfx-switch">
-                        <input type="checkbox" id="pfx-ssao-enabled" checked>
+                        <input type="checkbox" id="pfx-sao-enabled" checked>
                         <span class="postfx-slider-toggle"></span>
                     </label>
                 </div>
 
-                <div class="postfx-seg-row" role="group" aria-label="Vista de Ambient Occlusion">
-                    <button type="button" class="postfx-seg active" data-ssao-mode="default">ESCENA + AO</button>
-                    <button type="button" class="postfx-seg" data-ssao-mode="ssao">SOLO AO</button>
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-sao-output">SALIDA (OUTPUT)</label>
+                    </div>
+                    <select id="pfx-sao-output" class="postfx-select">
+                        <option value="default">Default (Escena + SAO)</option>
+                        <option value="beauty">Beauty (Sin SAO)</option>
+                        <option value="sao">Solo SAO</option>
+                        <option value="depth">Depth (Profundidad)</option>
+                        <option value="normal">Normal (Normales)</option>
+                    </select>
                 </div>
 
                 <div class="postfx-ctrl">
                     <div class="postfx-ctrl-top">
-                        <label for="pfx-ao-intensity">INTENSIDAD AO</label>
-                        <span id="val-ao-intensity">72%</span>
+                        <label for="pfx-sao-intensity">INTENSIDAD (saoIntensity)</label>
+                        <span id="val-sao-intensity">0.14</span>
                     </div>
-                    <input type="range" id="pfx-ao-intensity" min="0" max="1.5" step="0.02" value="0.72">
+                    <input type="range" id="pfx-sao-intensity" min="0" max="1" step="0.01" value="0.14">
                 </div>
 
                 <div class="postfx-ctrl">
                     <div class="postfx-ctrl-top">
-                        <label for="pfx-ao-radius">RADIO (KERNEL)</label>
-                        <span id="val-ao-radius">2.4 m</span>
+                        <label for="pfx-sao-bias">BIAS (saoBias)</label>
+                        <span id="val-sao-bias">0.50</span>
                     </div>
-                    <input type="range" id="pfx-ao-radius" min="0.3" max="12" step="0.1" value="2.4">
+                    <input type="range" id="pfx-sao-bias" min="-1" max="1" step="0.05" value="0.5">
                 </div>
 
                 <div class="postfx-ctrl">
                     <div class="postfx-ctrl-top">
-                        <label for="pfx-ao-min">DISTANCIA MÍN. (BIAS)</label>
-                        <span id="val-ao-min">0.0020</span>
+                        <label for="pfx-sao-scale">ESCALA (saoScale)</label>
+                        <span id="val-sao-scale">6.0</span>
                     </div>
-                    <input type="range" id="pfx-ao-min" min="0.0005" max="0.015" step="0.0005" value="0.002">
+                    <input type="range" id="pfx-sao-scale" min="0.5" max="20" step="0.5" value="6">
                 </div>
 
                 <div class="postfx-ctrl">
                     <div class="postfx-ctrl-top">
-                        <label for="pfx-ao-max">DISTANCIA MÁX.</label>
-                        <span id="val-ao-max">0.055</span>
+                        <label for="pfx-sao-radius">RADIO KERNEL (saoKernelRadius)</label>
+                        <span id="val-sao-radius">48</span>
                     </div>
-                    <input type="range" id="pfx-ao-max" min="0.01" max="0.25" step="0.005" value="0.055">
+                    <input type="range" id="pfx-sao-radius" min="1" max="100" step="1" value="48">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-sao-minres">RESOLUCIÓN MÍN.</label>
+                        <span id="val-sao-minres">0.00</span>
+                    </div>
+                    <input type="range" id="pfx-sao-minres" min="0" max="1" step="0.02" value="0">
+                </div>
+
+                <div class="postfx-toggle-row">
+                    <span>SUAVIZADO SAO (saoBlur)</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-sao-blur" checked>
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-sao-blur-radius">RADIO BLUR</label>
+                        <span id="val-sao-blur-radius">8</span>
+                    </div>
+                    <input type="range" id="pfx-sao-blur-radius" min="0" max="64" step="1" value="8">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-sao-blur-stddev">DESVIACIÓN BLUR</label>
+                        <span id="val-sao-blur-stddev">4.0</span>
+                    </div>
+                    <input type="range" id="pfx-sao-blur-stddev" min="0.5" max="32" step="0.5" value="4">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-sao-blur-cutoff">CORTE PROFUNDIDAD BLUR</label>
+                        <span id="val-sao-blur-cutoff">0.010</span>
+                    </div>
+                    <input type="range" id="pfx-sao-blur-cutoff" min="0" max="0.1" step="0.002" value="0.01">
                 </div>
             </div>
 
