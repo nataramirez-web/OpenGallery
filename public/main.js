@@ -110,13 +110,19 @@ function createProceduralNoiseTexture(width = 512, height = 512, contrast = 30) 
 const floorNoiseTex = createProceduralNoiseTexture(512, 512, 25);
 floorNoiseTex.repeat.set(16, 16);
 
-// --- Sky & Curatorial Lighting Atmospheres (Día / Atardecer / Noche) ---
+// --- Sky & Mirrored Seamless HDRI Atmospheres (Día / Atardecer / Noche) ---
 function createSkyTexture(mode = 'day') {
-    const canvas = document.createElement('canvas');
-    canvas.width = 2048; canvas.height = 1024;
-    const ctx = canvas.getContext('2d');
+    const halfW = 1024;
+    const h = 1024;
+    const fullW = halfW * 2;
 
-    const gradient = ctx.createLinearGradient(0, 0, 0, 1024);
+    // 1. Build left half with seamless mirror-padded blur so x=0 and x=1024 have zero seam
+    const halfCanvas = document.createElement('canvas');
+    halfCanvas.width = halfW;
+    halfCanvas.height = h;
+    const hctx = halfCanvas.getContext('2d');
+
+    const gradient = hctx.createLinearGradient(0, 0, 0, h);
     if (mode === 'sunset') {
         gradient.addColorStop(0, '#1e1b4b');
         gradient.addColorStop(0.38, '#7c2d64');
@@ -134,39 +140,80 @@ function createSkyTexture(mode = 'day') {
         gradient.addColorStop(0.7, '#bae6fd');
         gradient.addColorStop(1, '#ec4899');
     }
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 2048, 1024);
+    hctx.fillStyle = gradient;
+    hctx.fillRect(0, 0, halfW, h);
 
-    const skyRng = mulberry32(101);
+    const skyRng = mulberry32(mode === 'sunset' ? 202 : (mode === 'night' ? 303 : 101));
+
+    // Mirror-padded soft clouds / nocturnal nebula layer (continuous across both edges)
+    const pad = 160;
+    const cloudCanvas = document.createElement('canvas');
+    cloudCanvas.width = halfW + pad * 2;
+    cloudCanvas.height = h;
+    const cctx = cloudCanvas.getContext('2d');
+    cctx.filter = 'blur(32px)';
+
     if (mode === 'night') {
-        // Crisp starfield
-        for (let i = 0; i < 480; i++) {
-            const sx = skyRng() * 2048;
-            const sy = skyRng() * 560;
-            const sr = 0.7 + skyRng() * 1.9;
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.35 + skyRng() * 0.65})`;
-            ctx.beginPath();
-            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-            ctx.fill();
+        cctx.fillStyle = 'rgba(139, 92, 246, 0.14)';
+        for (let i = 0; i < 12; i++) {
+            const cx = skyRng() * halfW;
+            const cy = 140 + skyRng() * 340;
+            const rx = 100 + skyRng() * 140;
+            const ry = 35 + skyRng() * 55;
+            [cx, -cx, halfW * 2 - cx].forEach(px => {
+                cctx.beginPath();
+                cctx.ellipse(pad + px, cy, rx, ry, 0, 0, Math.PI * 2);
+                cctx.fill();
+            });
+        }
+        cctx.filter = 'none';
+        hctx.drawImage(cloudCanvas, pad, 0, halfW, h, 0, 0, halfW, h);
+
+        // Crisp starfield (kept cleanly inside half-width so mirrored stars never double on seam)
+        for (let i = 0; i < 260; i++) {
+            const sx = 10 + skyRng() * (halfW - 20);
+            const sy = 10 + skyRng() * 540;
+            const sr = 0.7 + skyRng() * 1.8;
+            hctx.fillStyle = `rgba(255, 255, 255, ${0.35 + skyRng() * 0.65})`;
+            hctx.beginPath();
+            hctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            hctx.fill();
         }
     } else {
-        ctx.fillStyle = mode === 'sunset' ? 'rgba(255, 214, 170, 0.32)' : 'rgba(255, 255, 255, 0.35)';
-        ctx.filter = 'blur(30px)';
-        for (let i = 0; i < 35; i++) {
-            const cx = skyRng() * 2048;
+        cctx.fillStyle = mode === 'sunset' ? 'rgba(255, 214, 170, 0.32)' : 'rgba(255, 255, 255, 0.34)';
+        for (let i = 0; i < 20; i++) {
+            const cx = skyRng() * halfW;
             const cy = 150 + skyRng() * 350;
-            const rx = 120 + skyRng() * 180;
-            const ry = 40 + skyRng() * 60;
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fill();
+            const rx = 110 + skyRng() * 165;
+            const ry = 38 + skyRng() * 58;
+            // Draw original + mirrored ghosts across x=0 and x=halfW so blur is 100% seamless
+            [cx, -cx, halfW * 2 - cx].forEach(px => {
+                cctx.beginPath();
+                cctx.ellipse(pad + px, cy, rx, ry, 0, 0, Math.PI * 2);
+                cctx.fill();
+            });
         }
-        ctx.filter = 'none';
+        cctx.filter = 'none';
+        hctx.drawImage(cloudCanvas, pad, 0, halfW, h, 0, 0, halfW, h);
     }
+
+    // 2. Compose full 2048x1024 HDRI by mirroring left half onto right half (zero cut at 0/360° and 180°)
+    const canvas = document.createElement('canvas');
+    canvas.width = fullW;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(halfCanvas, 0, 0);
+    ctx.save();
+    ctx.translate(fullW, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(halfCanvas, 0, 0);
+    ctx.restore();
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
     return tex;
 }
 
@@ -175,6 +222,23 @@ const skyTextures = {
     sunset: createSkyTexture('sunset'),
     night: createSkyTexture('night')
 };
+
+// Optional PMREM environment maps derived from the mirrored HDRI skies
+const skyEnvTextures = {};
+let pmremGen = null;
+function getSkyEnvTexture(mode) {
+    if (skyEnvTextures[mode]) return skyEnvTextures[mode];
+    try {
+        if (!pmremGen) {
+            pmremGen = new THREE.PMREMGenerator(renderer);
+            pmremGen.compileEquirectangularShader();
+        }
+        skyEnvTextures[mode] = pmremGen.fromEquirectangular(skyTextures[mode]).texture;
+    } catch (e) {
+        skyEnvTextures[mode] = null;
+    }
+    return skyEnvTextures[mode];
+}
 
 let currentAtmosphere = 'day';
 const ATMOSPHERE_ORDER = ['day', 'sunset', 'night'];
@@ -255,6 +319,7 @@ let isDragging = false;
 let isMapOpen = false;
 let isFrameModalOpen = false;
 let isObjModalOpen = false;
+let isPostFxOpen = false;
 let isStartScreenOpen = true;
 let isFlyMode = false;
 let isSitting = false;
@@ -283,49 +348,135 @@ const galleryFramesById = {};
 const museumWalls = [];
 const undoStack = [];
 
-// --- Post-Processing ---
+// --- Post-Processing (Fixed SSAO, Bloom, FXAA & Live Controls) ---
 let composer = null;
+let renderScenePass = null;
+let ssaoPass = null;
+let bloomPass = null;
 let fxaaPass = null;
+
+const POSTFX_DEFAULTS = {
+    ssaoEnabled: true,
+    ssaoOutput: 'default', // 'default' | 'ssao'
+    aoIntensity: 0.72,
+    kernelRadius: 2.4,
+    minDistance: 0.002,
+    maxDistance: 0.055,
+    bloomEnabled: true,
+    bloomStrength: 0.28,
+    bloomThreshold: 0.92,
+    fxaaEnabled: true,
+    hdriEnvEnabled: false
+};
+
+const postFxState = { ...POSTFX_DEFAULTS };
+
 function initPostProcessing() {
     try {
-        const renderScene = new THREE.RenderPass(scene, camera);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(dpr);
+
+        renderScenePass = new THREE.RenderPass(scene, camera);
         composer = new THREE.EffectComposer(renderer);
-        composer.addPass(renderScene);
+        composer.setPixelRatio(dpr);
+        composer.addPass(renderScenePass);
 
         if (typeof THREE.SSAOPass !== 'undefined') {
             try {
-                const ssaoPass = new THREE.SSAOPass(scene, camera, window.innerWidth, window.innerHeight);
-                ssaoPass.kernelRadius = 24;
-                ssaoPass.minDistance = 0.002;
-                ssaoPass.maxDistance = 0.2;
+                const rtW = Math.max(1, Math.floor(window.innerWidth * dpr));
+                const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
+                ssaoPass = new THREE.SSAOPass(scene, camera, rtW, rtH);
+                ssaoPass.kernelRadius = postFxState.kernelRadius;
+                ssaoPass.minDistance = postFxState.minDistance;
+                ssaoPass.maxDistance = postFxState.maxDistance;
                 ssaoPass.output = THREE.SSAOPass.OUTPUT.Default;
+
+                // Patch SSAO shader cleanly to support real-time AO intensity (0.0 .. 1.5)
+                if (ssaoPass.ssaoMaterial && ssaoPass.ssaoMaterial.fragmentShader) {
+                    const frag = ssaoPass.ssaoMaterial.fragmentShader;
+                    if (frag.includes('1.0 - occlusion') && !frag.includes('aoIntensity')) {
+                        ssaoPass.ssaoMaterial.uniforms.aoIntensity = { value: postFxState.aoIntensity };
+                        ssaoPass.ssaoMaterial.fragmentShader =
+                            'uniform float aoIntensity;\n' +
+                            frag.replace(/1\.0\s*-\s*occlusion/g, 'clamp( 1.0 - occlusion * aoIntensity, 0.0, 1.0 )');
+                        ssaoPass.ssaoMaterial.needsUpdate = true;
+                    }
+                }
+
+                // Isolate SSAO normal/depth pass from sky HDRI, fog, white particles, wireframes, and translucent overlays
+                // so floating particles and skybox never corrupt the occlusion buffer with dark streaks/artifacts
+                const origRenderOverride = ssaoPass.renderOverride.bind(ssaoPass);
+                ssaoPass.renderOverride = function(rendererRef, overrideMaterial, renderTarget, clearColor, clearAlpha) {
+                    const prevBg = scene.background;
+                    const prevFog = scene.fog;
+                    const hidden = [];
+                    scene.background = null;
+                    scene.fog = null;
+
+                    scene.traverse((obj) => {
+                        if (!obj.visible) return;
+                        if (obj.isPoints || obj.isLine || obj.isLineSegments || obj.isSprite) {
+                            obj.visible = false;
+                            hidden.push(obj);
+                        } else if (
+                            (typeof previewMesh !== 'undefined' && obj === previewMesh) ||
+                            (typeof selectionBoxHelper !== 'undefined' && obj === selectionBoxHelper)
+                        ) {
+                            obj.visible = false;
+                            hidden.push(obj);
+                        } else if (obj.isMesh && obj.material && obj.material.transparent && obj.material.opacity < 0.85) {
+                            obj.visible = false;
+                            hidden.push(obj);
+                        }
+                    });
+
+                    try {
+                        origRenderOverride(rendererRef, overrideMaterial, renderTarget, clearColor, clearAlpha);
+                    } finally {
+                        scene.background = prevBg;
+                        scene.fog = prevFog;
+                        for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
+                    }
+                };
+
                 composer.addPass(ssaoPass);
             } catch (e) {
                 console.warn("SSAO Pass failed:", e);
+                ssaoPass = null;
             }
         }
 
         if (typeof THREE.UnrealBloomPass !== 'undefined') {
             try {
-                const bloomPass = new THREE.UnrealBloomPass(
+                bloomPass = new THREE.UnrealBloomPass(
                     new THREE.Vector2(window.innerWidth, window.innerHeight),
-                    0.3, 0.8, 0.94
+                    postFxState.bloomStrength,
+                    0.75,
+                    postFxState.bloomThreshold
                 );
                 composer.addPass(bloomPass);
             } catch (e) {
                 console.warn("Bloom Pass failed:", e);
+                bloomPass = null;
             }
         }
 
         if (typeof THREE.FXAAShader !== 'undefined') {
             try {
                 fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
-                fxaaPass.material.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+                fxaaPass.material.uniforms['resolution'].value.set(
+                    1 / (window.innerWidth * dpr),
+                    1 / (window.innerHeight * dpr)
+                );
                 composer.addPass(fxaaPass);
             } catch (e) {
                 console.warn("FXAA Pass failed:", e);
+                fxaaPass = null;
             }
         }
+
+        // Synchronize all pass render targets to current DPR & viewport size
+        composer.setSize(window.innerWidth, window.innerHeight);
     } catch (err) {
         console.error("Post-processing fallback:", err);
         composer = null;
@@ -1217,6 +1368,7 @@ function setAtmosphere(mode, silent = false) {
     if (!cfg) return;
     currentAtmosphere = mode;
     scene.background = skyTextures[mode];
+    scene.environment = postFxState.hdriEnvEnabled ? getSkyEnvTexture(mode) : null;
     scene.fog.color.setHex(cfg.fogColor);
     scene.fog.density = cfg.fogDensity;
 
@@ -1243,6 +1395,7 @@ function setAtmosphere(mode, silent = false) {
     const btn = document.getElementById('btn-atmosphere');
     if (btn) btn.classList.toggle('active-on', mode !== 'day');
 
+    if (typeof syncPostFxUI === 'function') syncPostFxUI();
     updateSoundAtmosphere(mode);
     if (!silent) showToast(`ATMÓSFERA: ${cfg.label}`);
 }
@@ -2061,26 +2214,271 @@ objFileInput.addEventListener('change', (e) => {
 document.getElementById('btn-close-obj-modal').addEventListener('click', () => closeObjUploadModal(true));
 document.getElementById('btn-done-obj-modal').addEventListener('click', () => closeObjUploadModal(true));
 
+// --- Post-Processing & General Lighting Control Drawer (Tecla G) ---
+const postFxPanel = document.getElementById('postfx-panel');
+const btnPostFx = document.getElementById('btn-postfx');
+const pfxSsaoEnabled = document.getElementById('pfx-ssao-enabled');
+const pfxAoIntensity = document.getElementById('pfx-ao-intensity');
+const pfxAoRadius = document.getElementById('pfx-ao-radius');
+const pfxAoMin = document.getElementById('pfx-ao-min');
+const pfxAoMax = document.getElementById('pfx-ao-max');
+const pfxExposure = document.getElementById('pfx-exposure');
+const pfxAmbient = document.getElementById('pfx-ambient');
+const pfxHemi = document.getElementById('pfx-hemi');
+const pfxDir = document.getElementById('pfx-dir');
+const pfxAccent = document.getElementById('pfx-accent');
+const pfxFog = document.getElementById('pfx-fog');
+const pfxBloomEnabled = document.getElementById('pfx-bloom-enabled');
+const pfxBloomStrength = document.getElementById('pfx-bloom-strength');
+const pfxBloomThreshold = document.getElementById('pfx-bloom-threshold');
+const pfxFxaaEnabled = document.getElementById('pfx-fxaa-enabled');
+const pfxHdriEnv = document.getElementById('pfx-hdri-env');
+
+function applyPostFxSettings() {
+    if (ssaoPass) {
+        ssaoPass.enabled = postFxState.ssaoEnabled;
+        ssaoPass.kernelRadius = postFxState.kernelRadius;
+        ssaoPass.minDistance = postFxState.minDistance;
+        ssaoPass.maxDistance = postFxState.maxDistance;
+        ssaoPass.output = postFxState.ssaoOutput === 'ssao'
+            ? THREE.SSAOPass.OUTPUT.SSAO
+            : THREE.SSAOPass.OUTPUT.Default;
+        if (ssaoPass.ssaoMaterial && ssaoPass.ssaoMaterial.uniforms && ssaoPass.ssaoMaterial.uniforms.aoIntensity) {
+            ssaoPass.ssaoMaterial.uniforms.aoIntensity.value = postFxState.aoIntensity;
+        }
+    }
+    if (bloomPass) {
+        bloomPass.enabled = postFxState.bloomEnabled && postFxState.ssaoOutput !== 'ssao';
+        bloomPass.strength = postFxState.bloomStrength;
+        bloomPass.threshold = postFxState.bloomThreshold;
+    }
+    if (fxaaPass) {
+        fxaaPass.enabled = postFxState.fxaaEnabled;
+    }
+    scene.environment = postFxState.hdriEnvEnabled ? getSkyEnvTexture(currentAtmosphere) : null;
+}
+
+function syncPostFxUI() {
+    if (!postFxPanel) return;
+    pfxSsaoEnabled.checked = postFxState.ssaoEnabled;
+    pfxAoIntensity.value = postFxState.aoIntensity;
+    pfxAoRadius.value = postFxState.kernelRadius;
+    pfxAoMin.value = postFxState.minDistance;
+    pfxAoMax.value = postFxState.maxDistance;
+
+    document.getElementById('val-ao-intensity').textContent = `${Math.round(postFxState.aoIntensity * 100)}%`;
+    document.getElementById('val-ao-radius').textContent = `${postFxState.kernelRadius.toFixed(1)} m`;
+    document.getElementById('val-ao-min').textContent = postFxState.minDistance.toFixed(4);
+    document.getElementById('val-ao-max').textContent = postFxState.maxDistance.toFixed(3);
+
+    postFxPanel.querySelectorAll('.postfx-seg').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ssaoMode === postFxState.ssaoOutput);
+    });
+    postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.atmo === currentAtmosphere);
+    });
+
+    pfxExposure.value = renderer.toneMappingExposure;
+    pfxAmbient.value = ambientLight.intensity;
+    pfxHemi.value = hemiLight.intensity;
+    pfxDir.value = dirLight.intensity;
+    const accentInt = galleryAccentLights.length > 0 ? galleryAccentLights[0].intensity : 0;
+    pfxAccent.value = accentInt;
+    pfxFog.value = scene.fog ? scene.fog.density : 0;
+
+    document.getElementById('val-exposure').textContent = renderer.toneMappingExposure.toFixed(2);
+    document.getElementById('val-ambient').textContent = ambientLight.intensity.toFixed(2);
+    document.getElementById('val-hemi').textContent = hemiLight.intensity.toFixed(2);
+    document.getElementById('val-dir').textContent = dirLight.intensity.toFixed(2);
+    document.getElementById('val-accent').textContent = accentInt.toFixed(2);
+    document.getElementById('val-fog').textContent = (scene.fog ? scene.fog.density : 0).toFixed(4);
+
+    pfxBloomEnabled.checked = postFxState.bloomEnabled;
+    pfxBloomStrength.value = postFxState.bloomStrength;
+    pfxBloomThreshold.value = postFxState.bloomThreshold;
+    document.getElementById('val-bloom-strength').textContent = postFxState.bloomStrength.toFixed(2);
+    document.getElementById('val-bloom-threshold').textContent = postFxState.bloomThreshold.toFixed(2);
+
+    pfxFxaaEnabled.checked = postFxState.fxaaEnabled;
+    pfxHdriEnv.checked = postFxState.hdriEnvEnabled;
+}
+
+function openPostFxPanel() {
+    if (isStartScreenOpen) return;
+    isPostFxOpen = true;
+    isPainting = false;
+    previewMesh.visible = false;
+    pauseMenu.classList.add('hidden');
+    syncPostFxUI();
+    postFxPanel.classList.remove('hidden');
+    if (btnPostFx) btnPostFx.classList.add('active-on');
+    if (controls.isLocked) controls.unlock();
+}
+
+function closePostFxPanel(relock = true) {
+    isPostFxOpen = false;
+    postFxPanel.classList.add('hidden');
+    if (btnPostFx) btnPostFx.classList.remove('active-on');
+    if (relock && !isEditMode && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isStartScreenOpen) {
+        controls.lock();
+    }
+}
+
+if (postFxPanel) {
+    postFxPanel.addEventListener('click', (e) => e.stopPropagation());
+    postFxPanel.addEventListener('mousedown', (e) => e.stopPropagation());
+    postFxPanel.addEventListener('wheel', (e) => e.stopPropagation());
+
+    if (btnPostFx) {
+        btnPostFx.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isPostFxOpen) closePostFxPanel(true);
+            else openPostFxPanel();
+        });
+    }
+
+    const btnOpenPostFxPause = document.getElementById('btn-open-postfx-pause');
+    if (btnOpenPostFxPause) {
+        btnOpenPostFxPause.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openPostFxPanel();
+        });
+    }
+
+    document.getElementById('btn-close-postfx').addEventListener('click', () => closePostFxPanel(true));
+    document.getElementById('btn-done-postfx').addEventListener('click', () => closePostFxPanel(true));
+
+    document.getElementById('btn-reset-postfx').addEventListener('click', () => {
+        Object.assign(postFxState, POSTFX_DEFAULTS);
+        applyPostFxSettings();
+        setAtmosphere(currentAtmosphere, true);
+        syncPostFxUI();
+        showToast('POSTPROCESADO E ILUMINACIÓN RESTABLECIDOS');
+    });
+
+    postFxPanel.querySelectorAll('.postfx-seg').forEach(btn => {
+        btn.addEventListener('click', () => {
+            postFxState.ssaoOutput = btn.dataset.ssaoMode;
+            applyPostFxSettings();
+            syncPostFxUI();
+        });
+    });
+
+    postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setAtmosphere(btn.dataset.atmo, false);
+        });
+    });
+
+    pfxSsaoEnabled.addEventListener('change', () => {
+        postFxState.ssaoEnabled = pfxSsaoEnabled.checked;
+        applyPostFxSettings();
+    });
+    pfxAoIntensity.addEventListener('input', () => {
+        postFxState.aoIntensity = parseFloat(pfxAoIntensity.value);
+        document.getElementById('val-ao-intensity').textContent = `${Math.round(postFxState.aoIntensity * 100)}%`;
+        applyPostFxSettings();
+    });
+    pfxAoRadius.addEventListener('input', () => {
+        postFxState.kernelRadius = parseFloat(pfxAoRadius.value);
+        document.getElementById('val-ao-radius').textContent = `${postFxState.kernelRadius.toFixed(1)} m`;
+        applyPostFxSettings();
+    });
+    pfxAoMin.addEventListener('input', () => {
+        postFxState.minDistance = parseFloat(pfxAoMin.value);
+        document.getElementById('val-ao-min').textContent = postFxState.minDistance.toFixed(4);
+        applyPostFxSettings();
+    });
+    pfxAoMax.addEventListener('input', () => {
+        postFxState.maxDistance = parseFloat(pfxAoMax.value);
+        document.getElementById('val-ao-max').textContent = postFxState.maxDistance.toFixed(3);
+        applyPostFxSettings();
+    });
+
+    pfxExposure.addEventListener('input', () => {
+        const v = parseFloat(pfxExposure.value);
+        renderer.toneMappingExposure = v;
+        document.getElementById('val-exposure').textContent = v.toFixed(2);
+    });
+    pfxAmbient.addEventListener('input', () => {
+        const v = parseFloat(pfxAmbient.value);
+        ambientLight.intensity = v;
+        document.getElementById('val-ambient').textContent = v.toFixed(2);
+    });
+    pfxHemi.addEventListener('input', () => {
+        const v = parseFloat(pfxHemi.value);
+        hemiLight.intensity = v;
+        document.getElementById('val-hemi').textContent = v.toFixed(2);
+    });
+    pfxDir.addEventListener('input', () => {
+        const v = parseFloat(pfxDir.value);
+        dirLight.intensity = v;
+        document.getElementById('val-dir').textContent = v.toFixed(2);
+    });
+    pfxAccent.addEventListener('input', () => {
+        const v = parseFloat(pfxAccent.value);
+        galleryAccentLights.forEach(l => { l.intensity = v; });
+        document.getElementById('val-accent').textContent = v.toFixed(2);
+    });
+    pfxFog.addEventListener('input', () => {
+        const v = parseFloat(pfxFog.value);
+        if (scene.fog) scene.fog.density = v;
+        document.getElementById('val-fog').textContent = v.toFixed(4);
+    });
+
+    pfxBloomEnabled.addEventListener('change', () => {
+        postFxState.bloomEnabled = pfxBloomEnabled.checked;
+        applyPostFxSettings();
+    });
+    pfxBloomStrength.addEventListener('input', () => {
+        postFxState.bloomStrength = parseFloat(pfxBloomStrength.value);
+        document.getElementById('val-bloom-strength').textContent = postFxState.bloomStrength.toFixed(2);
+        applyPostFxSettings();
+    });
+    pfxBloomThreshold.addEventListener('input', () => {
+        postFxState.bloomThreshold = parseFloat(pfxBloomThreshold.value);
+        document.getElementById('val-bloom-threshold').textContent = postFxState.bloomThreshold.toFixed(2);
+        applyPostFxSettings();
+    });
+    pfxFxaaEnabled.addEventListener('change', () => {
+        postFxState.fxaaEnabled = pfxFxaaEnabled.checked;
+        applyPostFxSettings();
+    });
+    pfxHdriEnv.addEventListener('change', () => {
+        postFxState.hdriEnvEnabled = pfxHdriEnv.checked;
+        applyPostFxSettings();
+    });
+
+    syncPostFxUI();
+}
+
 controls.addEventListener('lock', () => {
     pauseMenu.classList.add('hidden');
     startOverlay.classList.add('hidden');
     fullmapModal.classList.add('hidden');
     frameUploadModal.classList.add('hidden');
     objUploadModal.classList.add('hidden');
+    if (postFxPanel) postFxPanel.classList.add('hidden');
+    if (btnPostFx) btnPostFx.classList.remove('active-on');
     isStartScreenOpen = false;
     isMapOpen = false;
     isFrameModalOpen = false;
     isObjModalOpen = false;
+    isPostFxOpen = false;
 });
 
 controls.addEventListener('unlock', () => {
-    if (!isEditMode && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isStartScreenOpen && !window.isChatting) {
+    if (!isEditMode && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isPostFxOpen && !isStartScreenOpen && !window.isChatting) {
         pauseMenu.classList.remove('hidden');
     }
 });
 
 document.addEventListener('click', (e) => {
-    if (!isEditMode && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isStartScreenOpen && !window.isChatting && !controls.isLocked &&
+    if (isPostFxOpen && (e.target.tagName === 'CANVAS' || e.target.id === 'gradient-overlay')) {
+        closePostFxPanel(true);
+        return;
+    }
+    if (!isEditMode && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isPostFxOpen && !isStartScreenOpen && !window.isChatting && !controls.isLocked &&
         (e.target.tagName === 'CANVAS' || e.target.id === 'gradient-overlay')) {
         controls.lock();
     }
@@ -2897,8 +3295,13 @@ document.addEventListener('keydown', (e) => {
         return;
     }
 
-    // Close Full Map, Frame Upload Modal, OBJ Modal, or Edit Mode with Escape
+    // Close Post-FX Drawer, Full Map, Frame Upload Modal, OBJ Modal, or Edit Mode with Escape
     if (e.key === 'Escape') {
+        if (isPostFxOpen) {
+            e.preventDefault();
+            closePostFxPanel(true);
+            return;
+        }
         if (isObjModalOpen) {
             e.preventDefault();
             closeObjUploadModal(true);
@@ -2922,6 +3325,16 @@ document.addEventListener('keydown', (e) => {
     }
 
     if (isFrameModalOpen || isObjModalOpen) return;
+
+    // Toggle Post-Processing & Lighting Drawer (G)
+    if (key === 'g' && !isStartScreenOpen && !isMapOpen && !isEditMode) {
+        e.preventDefault();
+        if (isPostFxOpen) closePostFxPanel(true);
+        else openPostFxPanel();
+        return;
+    }
+
+    if (isPostFxOpen) return;
 
     // Toggle Atmosphere (L)
     if (key === 'l' && !isStartScreenOpen && !isMapOpen && !isEditMode) {
@@ -3110,7 +3523,7 @@ document.addEventListener('keyup', (e) => {
 window.addEventListener('blur', resetMovementKeys);
 
 document.addEventListener('wheel', (e) => {
-    if (isMapOpen || isFrameModalOpen || isObjModalOpen) return;
+    if (isMapOpen || isFrameModalOpen || isObjModalOpen || isPostFxOpen) return;
     const delta = e.deltaY < 0 ? 1 : -1;
 
     // Intuitive Mouse Wheel in Edit Mode: Wheel = Scale, Shift+Wheel = Rotate Y, Alt+Wheel = Height
@@ -3702,14 +4115,22 @@ function animate() {
 }
 
 window.addEventListener('resize', () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(dpr);
     renderer.setSize(window.innerWidth, window.innerHeight);
     if (composer) {
-        try { composer.setSize(window.innerWidth, window.innerHeight); } catch (e) {}
+        try {
+            composer.setPixelRatio(dpr);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        } catch (e) {}
     }
     if (fxaaPass && fxaaPass.material && fxaaPass.material.uniforms['resolution']) {
-        fxaaPass.material.uniforms['resolution'].value.set(1 / window.innerWidth, 1 / window.innerHeight);
+        fxaaPass.material.uniforms['resolution'].value.set(
+            1 / (window.innerWidth * dpr),
+            1 / (window.innerHeight * dpr)
+        );
     }
 });
 

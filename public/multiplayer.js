@@ -331,7 +331,7 @@ function closeChat(relock = true) {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 't' && document.activeElement !== chatInput && !isStartScreenOpen && !isMapOpen && !isFrameModalOpen && !isObjModalOpen) {
+    if (e.key.toLowerCase() === 't' && document.activeElement !== chatInput && !isStartScreenOpen && !isMapOpen && !isFrameModalOpen && !isObjModalOpen && !isPostFxOpen) {
         e.preventDefault();
         openChat();
     }

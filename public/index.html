@@ -76,6 +76,9 @@
                 <button id="btn-sound" class="env-pill" title="Sonido ambiental (Tecla V)">
                     <span class="env-key">V</span> <span id="sound-label">AUDIO OFF</span>
                 </button>
+                <button id="btn-postfx" class="env-pill" title="Postprocesado e iluminación (Tecla G)">
+                    <span class="env-key">G</span> <span id="postfx-label">POST-FX</span>
+                </button>
             </div>
             <div id="fly-indicator" class="mode-badge hidden">MODO VUELO · ESPACIO ↑ · SHIFT ↓ · [F] SALIR</div>
         </div>
@@ -282,7 +285,7 @@
                 <div class="control-item"><kbd>U</kbd><span>Subir .OBJ 3D</span></div>
                 <div class="control-item"><kbd>C / R</kbd><span>Color / Rotar</span></div>
                 <div class="control-item"><kbd>M / T</kbd><span>Mapa / Chat</span></div>
-                <div class="control-item"><kbd>L / V</kbd><span>Luz / Audio</span></div>
+                <div class="control-item"><kbd>L / V / G</kbd><span>Luz / Audio / Post-FX</span></div>
                 <div class="control-item"><kbd>H / P</kbd><span>Ocultar HUD / Foto</span></div>
             </div>
             <button id="btn-enter-museum" class="enter-btn">ENTRAR AL MUSEO</button>
@@ -386,19 +389,194 @@
         </div>
     </div>
 
+    <!-- Post-Processing & Lighting Control Drawer (Toggle with G) -->
+    <aside id="postfx-panel" class="hidden" aria-label="Postprocesado e iluminación">
+        <div class="postfx-header">
+            <div>
+                <div class="postfx-eyebrow">RENDER EN TIEMPO REAL</div>
+                <h3>POSTPROCESADO Y LUZ</h3>
+            </div>
+            <button id="btn-close-postfx" class="icon-close-btn" title="Cerrar (G / Esc)">×</button>
+        </div>
+
+        <div class="postfx-scroll">
+            <!-- SECTION 1: AMBIENT OCCLUSION (SSAO) -->
+            <div class="postfx-section">
+                <div class="postfx-section-head">
+                    <span>AMBIENT OCCLUSION (SSAO)</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-ssao-enabled" checked>
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+
+                <div class="postfx-seg-row" role="group" aria-label="Vista de Ambient Occlusion">
+                    <button type="button" class="postfx-seg active" data-ssao-mode="default">ESCENA + AO</button>
+                    <button type="button" class="postfx-seg" data-ssao-mode="ssao">SOLO AO</button>
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-ao-intensity">INTENSIDAD AO</label>
+                        <span id="val-ao-intensity">72%</span>
+                    </div>
+                    <input type="range" id="pfx-ao-intensity" min="0" max="1.5" step="0.02" value="0.72">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-ao-radius">RADIO (KERNEL)</label>
+                        <span id="val-ao-radius">2.4 m</span>
+                    </div>
+                    <input type="range" id="pfx-ao-radius" min="0.3" max="12" step="0.1" value="2.4">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-ao-min">DISTANCIA MÍN. (BIAS)</label>
+                        <span id="val-ao-min">0.0020</span>
+                    </div>
+                    <input type="range" id="pfx-ao-min" min="0.0005" max="0.015" step="0.0005" value="0.002">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-ao-max">DISTANCIA MÁX.</label>
+                        <span id="val-ao-max">0.055</span>
+                    </div>
+                    <input type="range" id="pfx-ao-max" min="0.01" max="0.25" step="0.005" value="0.055">
+                </div>
+            </div>
+
+            <!-- SECTION 2: GENERAL LIGHTING -->
+            <div class="postfx-section">
+                <div class="postfx-section-head">
+                    <span>ILUMINACIÓN GENERAL</span>
+                </div>
+
+                <div class="postfx-seg-row" role="group" aria-label="Atmósfera predefinida">
+                    <button type="button" class="postfx-atmo-btn active" data-atmo="day">DÍA</button>
+                    <button type="button" class="postfx-atmo-btn" data-atmo="sunset">ATARDECER</button>
+                    <button type="button" class="postfx-atmo-btn" data-atmo="night">NOCHE</button>
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-exposure">EXPOSICIÓN</label>
+                        <span id="val-exposure">0.85</span>
+                    </div>
+                    <input type="range" id="pfx-exposure" min="0.3" max="1.8" step="0.02" value="0.85">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-ambient">LUZ AMBIENTAL</label>
+                        <span id="val-ambient">0.45</span>
+                    </div>
+                    <input type="range" id="pfx-ambient" min="0" max="1.5" step="0.02" value="0.45">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-hemi">LUZ HEMISFÉRICA</label>
+                        <span id="val-hemi">0.45</span>
+                    </div>
+                    <input type="range" id="pfx-hemi" min="0" max="1.5" step="0.02" value="0.45">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-dir">LUZ SOLAR / DIRECCIONAL</label>
+                        <span id="val-dir">0.75</span>
+                    </div>
+                    <input type="range" id="pfx-dir" min="0" max="2.5" step="0.05" value="0.75">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-accent">LUCES DE SALA</label>
+                        <span id="val-accent">0.00</span>
+                    </div>
+                    <input type="range" id="pfx-accent" min="0" max="2.5" step="0.05" value="0">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-fog">DENSIDAD DE NIEBLA</label>
+                        <span id="val-fog">0.007</span>
+                    </div>
+                    <input type="range" id="pfx-fog" min="0" max="0.025" step="0.0005" value="0.007">
+                </div>
+            </div>
+
+            <!-- SECTION 3: BLOOM, FXAA & HDRI -->
+            <div class="postfx-section">
+                <div class="postfx-section-head">
+                    <span>BLOOM · FXAA · HDRI</span>
+                </div>
+
+                <div class="postfx-toggle-row">
+                    <span>BLOOM (BRILLO SUAVE)</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-bloom-enabled" checked>
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-bloom-strength">INTENSIDAD BLOOM</label>
+                        <span id="val-bloom-strength">0.28</span>
+                    </div>
+                    <input type="range" id="pfx-bloom-strength" min="0" max="1.2" step="0.02" value="0.28">
+                </div>
+
+                <div class="postfx-ctrl">
+                    <div class="postfx-ctrl-top">
+                        <label for="pfx-bloom-threshold">UMBRAL BLOOM</label>
+                        <span id="val-bloom-threshold">0.92</span>
+                    </div>
+                    <input type="range" id="pfx-bloom-threshold" min="0.5" max="1.0" step="0.01" value="0.92">
+                </div>
+
+                <div class="postfx-toggle-row">
+                    <span>ANTIALIASING (FXAA)</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-fxaa-enabled" checked>
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+
+                <div class="postfx-toggle-row">
+                    <span>REFLEJOS HDRI ESPEJADO</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-hdri-env">
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="postfx-footer">
+            <button id="btn-reset-postfx" class="postfx-btn-sec">RESTABLECER</button>
+            <button id="btn-done-postfx" class="postfx-btn-pri">LISTO (G)</button>
+        </div>
+    </aside>
+
     <!-- Pause Menu -->
     <div id="pause-menu" class="hidden">
         <div class="pause-content">
             <h2>PAUSA</h2>
             <button id="btn-resume">CONTINUAR EXPLORACIÓN</button>
             <button id="btn-open-map-pause">VER MAPA DEL MUSEO (M)</button>
+            <button id="btn-open-postfx-pause">POSTPROCESADO Y LUZ (G)</button>
             <button id="btn-open-obj-pause">SUBIR MODELO 3D .OBJ (U)</button>
             <button id="btn-save">GUARDAR INSTALACIÓN</button>
             <button id="btn-load">VER PRESETS</button>
             <button id="btn-reset">REINICIAR ESPACIO</button>
             <div id="save-status"></div>
             <div class="pause-controls-mini">
-                WASD Mover · F Volar · L Luz · V Audio · H Ocultar HUD · P Foto · U .OBJ · M Mapa
+                WASD Mover · F Volar · L Luz · G Post-FX · V Audio · H Ocultar HUD · P Foto · U .OBJ · M Mapa
             </div>
         </div>
     </div>
