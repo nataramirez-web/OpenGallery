@@ -53,7 +53,7 @@ const MUSEUM_ZONES = [
 
 const PEDESTAL_DATA = [
     { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Repetición rítmica de esferas en onda sinusoidal suspendida sobre el estanque.' },
-    { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico negro suspendido con estrella rosa y satélites en órbita.' },
+    { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico verde oliva suspendido con estrella rosa y satélites en órbita.' },
     { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo suspendida sobre el pedestal.' },
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
     { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CONSTELACIÓN EN EQUILIBRIO', desc: 'Tensión vertical tipo reloj de arena en el eje del corredor sur.' },
@@ -3323,7 +3323,9 @@ document.addEventListener('mousemove', (e) => {
 
 document.addEventListener('mousedown', (e) => {
     if (isEditMode) {
-        if (e.target.tagName === 'CANVAS') {
+        if (e.target.tagName === 'CANVAS' || e.target.id === 'gradient-overlay') {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
             lastDragClientY = e.clientY;
             // Right-button drag anywhere on canvas smoothly lifts/lowers the selected object
             if (e.button === 2 && editingObject) {
@@ -3331,6 +3333,8 @@ document.addEventListener('mousedown', (e) => {
                 isVerticalDragging = true;
                 return;
             }
+            if (e.button !== 0) return;
+
             raycaster.far = 60;
             raycaster.setFromCamera(mouse, camera);
             if (editingObject) {
@@ -3356,7 +3360,10 @@ document.addEventListener('mousedown', (e) => {
                     openEditMode(picked);
                     showToast(`SELECCIONADO: ${SHAPE_LABELS[picked.userData.type] || picked.userData.type}`);
                 }
+                return;
             }
+            // Clicking outside any object deselects cleanly
+            closeEditMode(true);
         }
         return;
     }
@@ -3453,7 +3460,7 @@ function updateActionHint() {
         return;
     }
     if (isEditMode) {
-        actionHintDOM.innerHTML = '<span><kbd>ARRASTRAR / WASD</kbd> MOVER</span><span><kbd>RUEDA / + −</kbd> ESCALAR</span><span><kbd>ESPACIO / CTRL</kbd> ALTURA</span><span><kbd>Q / R</kbd> ROTAR</span><span><kbd>ESC</kbd> SALIR</span>';
+        actionHintDOM.innerHTML = '<span><kbd>ARRASTRAR / WASD</kbd> MOVER</span><span><kbd>RUEDA / + −</kbd> ESCALAR</span><span><kbd>ESPACIO / CTRL</kbd> ALTURA</span><span><kbd>Q / R</kbd> ROTAR</span><span><kbd>CLIC AFUERA / ESC</kbd> DESELECCIONAR</span>';
         return;
     }
     if (hoveredBench) {
@@ -4408,7 +4415,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v16_${++partSeq}`;
+        const id = `museo_v17_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4463,10 +4470,10 @@ function initPreplacedArt() {
         }
     }
 
-    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Black sculptural knot, hollow center, no crossing rod]
+    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Olive green sculptural knot, hollow center, no crossing rod]
     {
         const cx = -22.5, cz = -22.5;
-        part(cx, 4.75, cz, 'leaf', '#111111', 7.4, 0.38, 0.45, 0);
+        part(cx, 4.75, cz, 'leaf', '#88aa55', 7.4, 0.38, 0.45, 0);
         part(cx, 4.75, cz, 'star', '#ff3366', 4.6, PI / 4, PI / 6, 0);
         part(cx, 1.5, cz, 'flower', '#88aa55', 2.45, PI / 2, 0, 0);
         const orbitNodes = [
