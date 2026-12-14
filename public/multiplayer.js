@@ -134,11 +134,11 @@ function loadPresetToScene(presetData, isRemote = true) {
 
 function isOutdatedGalleryPreset(preset) {
     if (!Array.isArray(preset) || preset.length === 0) return true;
-    const hasMuseoV14 = preset.some(o => o && typeof o.id === 'string' && o.id.startsWith('museo_v14_'));
-    if (hasMuseoV14) return false;
-    // Upgrade previous gallery versions (v1..v13) or corrupted legacy duplicated presets automatically
+    const hasMuseoV15 = preset.some(o => o && typeof o.id === 'string' && o.id.startsWith('museo_v15_'));
+    if (hasMuseoV15) return false;
+    // Upgrade previous gallery versions (v1..v14) or corrupted legacy duplicated presets automatically
     const hasPreviousVersion = preset.some(o => o && typeof o.id === 'string' && (
-        o.id.startsWith('exhibit_') || o.id.startsWith('bio_v2_') || o.id.startsWith('curated_v3_') || o.id.startsWith('gallery_v4_') || o.id.startsWith('museo_v5_') || o.id.startsWith('museo_v6_') || o.id.startsWith('museo_v7_') || o.id.startsWith('museo_v8_') || o.id.startsWith('museo_v9_') || o.id.startsWith('museo_v10_') || o.id.startsWith('museo_v11_') || o.id.startsWith('museo_v12_') || o.id.startsWith('museo_v13_')
+        o.id.startsWith('exhibit_') || o.id.startsWith('bio_v2_') || o.id.startsWith('curated_v3_') || o.id.startsWith('gallery_v4_') || o.id.startsWith('museo_v5_') || o.id.startsWith('museo_v6_') || o.id.startsWith('museo_v7_') || o.id.startsWith('museo_v8_') || o.id.startsWith('museo_v9_') || o.id.startsWith('museo_v10_') || o.id.startsWith('museo_v11_') || o.id.startsWith('museo_v12_') || o.id.startsWith('museo_v13_') || o.id.startsWith('museo_v14_')
     ));
     if (hasPreviousVersion) return true;
     const seen = new Set();

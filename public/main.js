@@ -52,7 +52,7 @@ const MUSEUM_ZONES = [
 ];
 
 const PEDESTAL_DATA = [
-    { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Doble onda sinusoidal en crescendo suspendida sobre el agua.' },
+    { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Repetición rítmica de esferas en onda sinusoidal suspendida sobre el estanque.' },
     { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico blanco abrazando un núcleo obsidiana con satélites mínimos.' },
     { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo suspendida sobre el pedestal.' },
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'DIÁLOGO EN CURVA', desc: 'Dos arcos enfrentados en contrapunto invertido de escalas hacia una estrella.' },
@@ -4402,7 +4402,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v14_${++partSeq}`;
+        const id = `museo_v15_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4436,25 +4436,25 @@ function initPreplacedArt() {
 
     // Color-Theory Distribution (60% Dominant Gradient/Rose/Crimson · 25-30% Complementary Olive Green · 10-15% Structural Black/White)
 
-    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5)
+    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [Pure repetition of 1 single element: spheres in a flowing 3D wave]
     {
         const cx = 22.5, cz = 22.5;
-        // Dominant gradient + rose/crimson wave crest
-        part(cx - 2.6, 2.35, cz + 0.75, 'leaf', 'gradient', 4.6, 0.45, 0.55, -0.2);
-        part(cx - 0.55, 4.35, cz - 0.15, 'sphere', 'gradient', 4.25);
-        part(cx + 1.55, 5.15, cz - 0.85, 'flower', '#ff3366', 3.15, 0.3, -0.5, 0.25);
-        // Secondary olive complement (~25% visual balance)
-        part(cx + 2.75, 3.65, cz + 0.15, 'star', '#88aa55', 2.65, 0.25, 0.6, 0.15);
-        part(cx + 1.35, 2.45, cz + 1.05, 'sphere', '#cc0033', 1.75);
-        // Structural obsidian arcs
-        bond([cx - 2.2, 2.75, cz + 0.55], [cx - 0.65, 4.15, cz - 0.1], '#111111');
-        bond([cx + 1.5, 4.95, cz - 0.75], [cx + 2.65, 3.75, cz + 0.1], '#111111');
-        // Floating water-skimming droplets
-        part(cx - 3.35, 1.55, cz + 1.25, 'sphere', '#ff3366', 0.62);
-        part(cx - 1.55, 1.65, cz - 0.95, 'sphere', '#88aa55', 0.52);
-        part(cx + 0.25, 2.05, cz + 1.45, 'sphere', '#ffffff', 0.34);
-        part(cx + 3.45, 2.15, cz + 0.65, 'sphere', '#88aa55', 0.54);
-        part(cx + 2.35, 5.95, cz - 1.15, 'sphere', '#ff3366', 0.38);
+        const count = 13;
+        // 60% dominant gradient/rose/crimson · 25% complementary olive · 15% structural obsidian
+        const waveColors = [
+            '#111111', '#ff3366', '#88aa55', '#cc0033', '#ff3366',
+            'gradient', 'gradient', 'gradient',
+            '#ff3366', '#88aa55', '#cc0033', '#88aa55', '#111111'
+        ];
+        for (let i = 0; i < count; i++) {
+            const t = i / (count - 1);
+            const x = cx + (t - 0.5) * 7.6;
+            const y = 3.45 + Math.sin(t * PI * 2.0) * 1.65;
+            const z = cz + Math.cos(t * PI * 2.0) * 1.15;
+            const bell = Math.pow(Math.sin(t * PI), 1.55);
+            const sc = 0.42 + bell * 3.85;
+            part(x, y, z, 'sphere', waveColors[i], sc);
+        }
     }
 
     // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5)
