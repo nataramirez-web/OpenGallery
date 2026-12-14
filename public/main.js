@@ -3451,42 +3451,7 @@ document.getElementById('btn-load').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
     [...placedObjects].forEach(obj => removeShape(obj, true));
-    function loadBuiltinHeadModel() {
-    fetch('models/index.obj?v=20261214t')
-        .then(res => {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.text();
-        })
-        .then(objText => {
-            const { geometry, triangles } = parseObjToGeometry(objText);
-            geometries[BUILTIN_HEAD_ID] = geometry;
-            SHAPE_LABELS[BUILTIN_HEAD_ID] = 'CABEZA GIGANTE';
-            placedObjects.forEach(mesh => {
-                if (mesh.userData && mesh.userData.type === BUILTIN_HEAD_ID) {
-                    mesh.geometry = geometry;
-                    if (mesh.material) {
-                        mesh.material.side = THREE.DoubleSide;
-                        mesh.material.needsUpdate = true;
-                    }
-                }
-            });
-            customModels[BUILTIN_HEAD_ID] = {
-                id: BUILTIN_HEAD_ID,
-                name: 'index.obj (Cabeza Gigante)',
-                text: '',
-                triangles,
-                geometry,
-                isBuiltin: true
-            };
-            renderObjLibraryList();
-        })
-        .catch(err => {
-            console.warn('No se pudo cargar models/index.obj:', err);
-        });
-}
-
-loadBuiltinHeadModel();
-initPreplacedArt();
+    initPreplacedArt();
     if (window.socket) {
         window.socket.emit('reset_space', placedObjects.map(serializeMesh));
     }
@@ -4807,13 +4772,15 @@ function applyUrlDeepLink() {
 }
 
 function loadBuiltinHeadModel() {
-    fetch('models/index.obj?v=20261214t')
+    fetch('models/giant_head.obj?v=20261214u')
         .then(res => {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.text();
         })
         .then(objText => {
             const { geometry, triangles } = parseObjToGeometry(objText);
+            geometry.computeBoundingBox();
+            geometry.computeBoundingSphere();
             geometries[BUILTIN_HEAD_ID] = geometry;
             SHAPE_LABELS[BUILTIN_HEAD_ID] = 'CABEZA GIGANTE';
             placedObjects.forEach(mesh => {
@@ -4827,7 +4794,7 @@ function loadBuiltinHeadModel() {
             });
             customModels[BUILTIN_HEAD_ID] = {
                 id: BUILTIN_HEAD_ID,
-                name: 'index.obj (Cabeza Gigante)',
+                name: 'Cabeza Gigante (.obj)',
                 text: '',
                 triangles,
                 geometry,
@@ -4836,7 +4803,7 @@ function loadBuiltinHeadModel() {
             renderObjLibraryList();
         })
         .catch(err => {
-            console.warn('No se pudo cargar models/index.obj:', err);
+            console.warn('No se pudo cargar models/giant_head.obj:', err);
         });
 }
 
