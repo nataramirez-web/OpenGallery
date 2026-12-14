@@ -180,7 +180,9 @@ io.on('connection', (socket) => {
     });
 });
 
-server.listen(PORT, () => {
+app.get('/health', (req, res) => res.status(200).json({ ok: true }));
+
+server.listen(PORT, '0.0.0.0', () => {
     console.log(`=======================================`);
     console.log(`Servidor Multijugador iniciado`);
     console.log(`Puerto: ${PORT}`);
