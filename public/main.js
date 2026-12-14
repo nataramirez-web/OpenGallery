@@ -54,10 +54,10 @@ const MUSEUM_ZONES = [
 const PEDESTAL_DATA = [
     { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Repetición rítmica de esferas en onda sinusoidal suspendida sobre el estanque.' },
     { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico verde oliva suspendido con centro despejado y satélites en órbita.' },
-    { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo suspendida sobre el pedestal.' },
+    { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo levitando sobre el pedestal.' },
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
-    { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CONSTELACIÓN EN EQUILIBRIO', desc: 'Tensión vertical tipo reloj de arena en el eje del corredor sur.' },
-    { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical rítmico marcando la perspectiva del corredor oeste.' },
+    { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'ELEFANTE ESCULTÓRICO', desc: 'Escultura contemporánea de elefante con trompa alzada, orejas oliva y colmillos blancos.' },
+    { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical de siete niveles suspendidos con separación limpia en el corredor oeste.' },
     { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Cinta ascendente en S desde una gran flor base hasta micro-pétalos en el pasillo este.' },
     { x: -18, z: -39.5, code: '08', room: 'PASILLO NORTE', title: 'ECLIPSE', desc: 'Halo graduado de 14 perlas junto al pasillo hacia el jardín exterior.' }
 ];
@@ -4295,14 +4295,19 @@ function animate() {
             obj.scale.lerp(new THREE.Vector3(target, target, target), 0.14);
         }
 
+        const isMonumentalOrb = obj.userData.type === 'sphere' && target >= 9.0;
         const isFloating = ['flower', 'leaf', 'star', 'heart'].includes(obj.userData.type);
-        const floatY = isFloating ? Math.sin(time * 2 + obj.userData.animOffset) * Math.min(0.08, 0.025 * target) : 0;
+        const floatY = isMonumentalOrb
+            ? Math.sin(time * 1.15 + obj.userData.animOffset) * 0.36
+            : (isFloating ? Math.sin(time * 2 + obj.userData.animOffset) * Math.min(0.08, 0.025 * target) : 0);
 
         obj.position.x = obj.userData.basePosition.x + obj.userData.posOffset.x;
         obj.position.y = obj.userData.basePosition.y + obj.userData.posOffset.y + floatY;
         obj.position.z = obj.userData.basePosition.z + obj.userData.posOffset.z;
 
-        if (isFloating && obj !== editingObject) {
+        if (isMonumentalOrb && obj !== editingObject) {
+            obj.rotation.y = obj.userData.baseRotation.y + time * 0.18;
+        } else if (isFloating && obj !== editingObject) {
             obj.rotation.y = obj.userData.baseRotation.y + Math.sin(time * 0.5 + obj.userData.animOffset) * 0.07;
         }
     });
@@ -4415,7 +4420,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v18_${++partSeq}`;
+        const id = `museo_v19_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4487,10 +4492,10 @@ function initPreplacedArt() {
         });
     }
 
-    // 3. ESFERA MONUMENTAL — Ala Oeste (-22.5, 7.5) [Gran pelota escultórica en degradado espejado sin cortes]
+    // 3. ESFERA MONUMENTAL — Ala Oeste (-22.5, 7.5) [Gran pelota escultórica en degradado espejado flotando sobre el pedestal]
     {
         const cx = -22.5, cz = 7.5;
-        part(cx, 4.1, cz, 'sphere', 'gradient', 10.5);
+        part(cx, 5.55, cz, 'sphere', 'gradient', 10.5);
     }
 
     // 4. FAUNA ESCULTÓRICA — Ala Este (22.5, -7.5) [Contemporary stylized geometric animal sculpture facing the atrium]
@@ -4540,35 +4545,68 @@ function initPreplacedArt() {
         part(cx + 2.64, 5.18, cz, 'flower', '#88aa55', 2.25, 0.25, PI / 2, 0.15);
     }
 
-    // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Calder-inspired mobile tower]
+    // 5. ELEFANTE ESCULTÓRICO — Pasillo Sur (0, 39.5) [Contemporary geometric elephant facing North toward the atrium]
     {
         const cx = 0, cz = 39.5;
-        part(cx - 0.15, 2.05, cz, 'sphere', '#cc0033', 3.8);
-        part(cx + 0.35, 3.55, cz + 0.15, 'leaf', '#88aa55', 2.85, 0.35, 0.6, 0.2);
-        part(cx - 0.1, 4.65, cz - 0.05, 'heart', '#ff3366', 1.68, 0, 0.4, 0);
-        part(cx + 0.05, 6.05, cz, 'sphere', 'gradient', 3.4);
-        part(cx - 0.2, 7.65, cz + 0.1, 'star', 'gradient', 1.75, 0.2, 0.5, 0);
-        // Cantilevered structural mobile arms
-        bond([cx - 2.1, 4.1, cz - 0.45], [cx + 0.3, 4.65, cz], '#111111');
-        bond([cx + 0.1, 5.95, cz], [cx + 2.25, 5.35, cz + 0.55], '#111111');
-        part(cx - 2.15, 4.05, cz - 0.48, 'flower', '#ff3366', 1.85, 0.2, 0.7, 0);
-        part(cx + 2.3, 5.3, cz + 0.58, 'star', '#88aa55', 1.65, 0.3, -0.5, 0);
-        part(cx - 2.45, 4.85, cz - 0.35, 'sphere', '#111111', 0.42);
+
+        // 4 sturdy pillar legs + black feet resting cleanly on the pedestal top (y = 1.0)
+        const elephantLegs = [
+            [cx - 0.82, cz - 0.72, '#ff3366'],
+            [cx + 0.82, cz - 0.72, '#ff3366'],
+            [cx - 0.82, cz + 0.88, '#cc0033'],
+            [cx + 0.82, cz + 0.88, '#cc0033']
+        ];
+        elephantLegs.forEach(([lx, lz, legCol]) => {
+            part(lx, 1.28, lz, 'sphere', '#111111', 1.45);
+            part(lx, 1.82, lz, 'sphere', legCol, 1.65);
+            part(lx, 2.48, lz, 'sphere', legCol, 1.85);
+        });
+
+        // Voluminous rounded elephant torso in seamless mirrored gradient
+        part(cx, 3.35, cz - 0.45, 'sphere', 'gradient', 4.6);
+        part(cx, 3.62, cz + 0.25, 'sphere', 'gradient', 4.9);
+        part(cx, 3.25, cz + 1.05, 'sphere', 'gradient', 4.1);
+
+        // Large expressive head facing North (-Z toward atrium)
+        part(cx, 4.35, cz - 1.55, 'sphere', 'gradient', 3.9);
+        part(cx, 4.82, cz - 1.68, 'sphere', '#ff3366', 2.65);
+        part(cx - 0.68, 4.52, cz - 2.45, 'sphere', '#111111', 0.52); // Left eye
+        part(cx + 0.68, 4.52, cz - 2.45, 'sphere', '#111111', 0.52); // Right eye
+
+        // 2 large sculptural fan ears (olive green heart forms with rounded top & tapered lower lobe)
+        part(cx - 1.52, 4.32, cz - 1.22, 'heart', '#88aa55', 4.6, 0.08, 0.38, 0.22);
+        part(cx + 1.52, 4.32, cz - 1.22, 'heart', '#88aa55', 4.6, 0.08, -0.38, -0.22);
+
+        // 2 crisp white curved tusks flanking the trunk
+        bond([cx - 0.56, 3.62, cz - 2.35], [cx - 0.78, 3.92, cz - 3.35], '#ffffff');
+        part(cx - 0.80, 3.95, cz - 3.38, 'sphere', '#ffffff', 0.42);
+        bond([cx + 0.56, 3.62, cz - 2.35], [cx + 0.78, 3.92, cz - 3.35], '#ffffff');
+        part(cx + 0.80, 3.95, cz - 3.38, 'sphere', '#ffffff', 0.42);
+
+        // Celebratory raised curved trunk sweeping forward (-Z) and upward
+        part(cx, 3.82, cz - 2.58, 'sphere', '#ff3366', 1.85);
+        part(cx, 3.45, cz - 3.12, 'sphere', '#ff3366', 1.55);
+        part(cx, 3.48, cz - 3.68, 'sphere', 'gradient', 1.32);
+        part(cx, 3.92, cz - 4.02, 'sphere', 'gradient', 1.12);
+        part(cx, 4.50, cz - 4.08, 'sphere', '#cc0033', 0.94);
+        part(cx, 5.02, cz - 3.88, 'sphere', '#cc0033', 0.78);
+
+        // Playful tail with olive botanical tuft at the back (+Z)
+        bond([cx, 3.15, cz + 2.10], [cx, 2.42, cz + 2.52], '#111111');
+        part(cx, 2.32, cz + 2.58, 'flower', '#88aa55', 1.25, 0.4, 0, 0);
     }
 
-    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Harmonic vertical totem]
+    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [7 strictly non-overlapping suspended vertical strata]
     {
         const cx = -39.5, cz = -15;
         const layers = [
-            { y: 1.55, type: 'star', col: '#111111', sc: 4.6, rx: PI / 2, ry: 0 },
-            { y: 2.38, type: 'sphere', col: '#cc0033', sc: 0.78, rx: 0, ry: 0 },
-            { y: 3.2, type: 'leaf', col: '#88aa55', sc: 3.2, rx: 0.2, ry: PI / 4 },
-            { y: 4.15, type: 'flower', col: '#ff3366', sc: 2.65, rx: PI / 2, ry: PI / 5 },
-            { y: 5.05, type: 'star', col: 'gradient', sc: 5.2, rx: PI / 2, ry: PI / 6 },
-            { y: 5.95, type: 'sphere', col: '#111111', sc: 0.68, rx: 0, ry: 0 },
-            { y: 6.78, type: 'leaf', col: '#88aa55', sc: 2.55, rx: 0.15, ry: PI / 3 },
-            { y: 7.65, type: 'star', col: '#cc0033', sc: 2.85, rx: PI / 2, ry: PI / 2 },
-            { y: 8.45, type: 'heart', col: 'gradient', sc: 1.6, rx: 0, ry: PI / 4 }
+            { y: 1.78, type: 'star', col: '#111111', sc: 3.4, rx: PI / 2, ry: 0 },
+            { y: 2.95, type: 'sphere', col: '#cc0033', sc: 1.1, rx: 0, ry: 0 },
+            { y: 4.08, type: 'leaf', col: '#88aa55', sc: 2.5, rx: PI / 2, ry: PI / 4 },
+            { y: 5.30, type: 'flower', col: '#ff3366', sc: 2.65, rx: PI / 2, ry: PI / 5 },
+            { y: 6.65, type: 'star', col: 'gradient', sc: 3.8, rx: PI / 2, ry: PI / 6 },
+            { y: 7.86, type: 'sphere', col: '#88aa55', sc: 0.95, rx: 0, ry: 0 },
+            { y: 9.02, type: 'heart', col: 'gradient', sc: 1.85, rx: 0, ry: PI / 4 }
         ];
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
