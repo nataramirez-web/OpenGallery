@@ -4175,7 +4175,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v12_${++partSeq}`;
+        const id = `museo_v13_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4207,58 +4207,61 @@ function initPreplacedArt() {
 
     const PI = Math.PI;
 
-    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [Clean cantilevered fluid wave over water with bold scale contrast]
+    // Color-Theory Distribution (60% Dominant Gradient/Rose/Crimson · 25-30% Complementary Olive Green · 10-15% Structural Black/White)
+
+    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5)
     {
         const cx = 22.5, cz = 22.5;
-        // Sweeping sculptural wave crest: monumental obsidian knot surging into luminous gradient orb, tapering to floating micro-pearls
-        part(cx - 2.6, 2.35, cz + 0.75, 'leaf', '#111111', 4.6, 0.45, 0.55, -0.2);
+        // Dominant gradient + rose/crimson wave crest
+        part(cx - 2.6, 2.35, cz + 0.75, 'leaf', 'gradient', 4.6, 0.45, 0.55, -0.2);
         part(cx - 0.55, 4.35, cz - 0.15, 'sphere', 'gradient', 4.25);
         part(cx + 1.55, 5.15, cz - 0.85, 'flower', '#ff3366', 3.15, 0.3, -0.5, 0.25);
-        part(cx + 2.75, 3.65, cz + 0.15, 'star', '#cc0033', 2.45, 0.25, 0.6, 0.15);
-        part(cx + 1.35, 2.45, cz + 1.05, 'sphere', '#88aa55', 1.65);
-
-        // Two sleek structural arcs tying the wave crest
+        // Secondary olive complement (~25% visual balance)
+        part(cx + 2.75, 3.65, cz + 0.15, 'star', '#88aa55', 2.65, 0.25, 0.6, 0.15);
+        part(cx + 1.35, 2.45, cz + 1.05, 'sphere', '#cc0033', 1.75);
+        // Structural obsidian arcs
         bond([cx - 2.2, 2.75, cz + 0.55], [cx - 0.65, 4.15, cz - 0.1], '#111111');
         bond([cx + 1.5, 4.95, cz - 0.75], [cx + 2.65, 3.75, cz + 0.1], '#111111');
-
-        // Delicate floating droplets skimming just above the pool surface
+        // Floating water-skimming droplets
         part(cx - 3.35, 1.55, cz + 1.25, 'sphere', '#ff3366', 0.62);
-        part(cx - 1.55, 1.65, cz - 0.95, 'sphere', '#88aa55', 0.48);
-        part(cx + 0.25, 2.05, cz + 1.45, 'sphere', '#ffffff', 0.36);
-        part(cx + 3.45, 2.15, cz + 0.65, 'sphere', '#111111', 0.54);
-        part(cx + 2.35, 5.95, cz - 1.15, 'sphere', '#ffffff', 0.34);
+        part(cx - 1.55, 1.65, cz - 0.95, 'sphere', '#88aa55', 0.52);
+        part(cx + 0.25, 2.05, cz + 1.45, 'sphere', '#ffffff', 0.34);
+        part(cx + 3.45, 2.15, cz + 0.65, 'sphere', '#88aa55', 0.54);
+        part(cx + 2.35, 5.95, cz - 1.15, 'sphere', '#ff3366', 0.38);
     }
 
-    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Monumental obsidian knot + luminous gradient core]
+    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5)
     {
         const cx = -22.5, cz = -22.5;
-        part(cx, 4.75, cz, 'leaf', '#111111', 7.4, 0.38, 0.45, 0);
-        part(cx, 4.75, cz, 'sphere', 'gradient', 3.4);
+        // Luminous gradient sculptural knot embracing deep crimson core & rose star
+        part(cx, 4.75, cz, 'leaf', 'gradient', 7.4, 0.38, 0.45, 0);
+        part(cx, 4.75, cz, 'sphere', '#cc0033', 3.4);
         part(cx, 4.75, cz, 'star', '#ff3366', 4.6, PI / 4, PI / 6, 0);
-        part(cx, 1.5, cz, 'flower', '#cc0033', 2.4, PI / 2, 0, 0);
+        // Complementary olive botanical base & satellites
+        part(cx, 1.5, cz, 'flower', '#88aa55', 2.45, PI / 2, 0, 0);
         const orbitNodes = [
-            [cx + 2.7, 3.0, cz + 1.3, 'heart', '#ff3366', 1.15, 0.2, 0.8],
-            [cx - 2.6, 5.9, cz - 1.2, 'flower', '#88aa55', 1.45, -0.3, -0.6],
-            [cx + 1.6, 7.6, cz - 0.9, 'star', '#cc0033', 1.1, 0.4, 0.5],
+            [cx + 2.7, 3.0, cz + 1.3, 'heart', '#ff3366', 1.2, 0.2, 0.8],
+            [cx - 2.6, 5.9, cz - 1.2, 'flower', '#88aa55', 1.5, -0.3, -0.6],
+            [cx + 1.6, 7.6, cz - 0.9, 'star', '#cc0033', 1.15, 0.4, 0.5],
             [cx - 1.7, 2.5, cz + 1.5, 'sphere', '#88aa55', 0.85, 0, 0],
-            [cx, 8.45, cz, 'sphere', '#111111', 0.72, 0, 0]
+            [cx, 8.45, cz, 'sphere', '#111111', 0.68, 0, 0]
         ];
         orbitNodes.forEach(([ox, oy, oz, shp, col, sc, rx, ry]) => {
             part(ox, oy, oz, shp, col, sc, rx, ry, 0);
         });
-        bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#cc0033');
+        bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#111111');
     }
 
-    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Minimalist 5-level kinetic spiral with extreme scale contrast & breathing room]
+    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Spacious 5-level kinetic spiral, extreme scale contrast]
     {
         const cx = -22.5, cz = 7.5;
         const levels = [
             // [y, angle, radius, shapeA, colA, scaleA, shapeB, colB, scaleB, barCol]
-            [1.95, 0.0, 1.75, 'sphere', '#111111', 3.45, 'sphere', '#ff3366', 0.48, '#111111'],
-            [3.45, PI * 0.42, 1.65, 'flower', 'gradient', 3.75, 'sphere', '#ffffff', 0.42, '#111111'],
-            [4.95, PI * 0.84, 1.5, 'sphere', '#88aa55', 2.35, 'star', '#cc0033', 1.35, '#cc0033'],
-            [6.45, PI * 1.26, 1.25, 'heart', '#ff3366', 2.65, 'sphere', '#111111', 0.44, '#111111'],
-            [7.85, PI * 1.68, 0.95, 'star', '#111111', 2.1, 'sphere', '#88aa55', 0.52, '#111111']
+            [1.95, 0.0, 1.75, 'sphere', 'gradient', 3.45, 'sphere', '#88aa55', 0.54, '#111111'],
+            [3.45, PI * 0.42, 1.65, 'flower', '#ff3366', 3.75, 'sphere', '#88aa55', 0.48, '#111111'],
+            [4.95, PI * 0.84, 1.5, 'sphere', '#88aa55', 2.45, 'star', '#cc0033', 1.35, '#cc0033'],
+            [6.45, PI * 1.26, 1.25, 'heart', 'gradient', 2.75, 'sphere', '#111111', 0.44, '#111111'],
+            [7.85, PI * 1.68, 0.95, 'star', '#cc0033', 2.15, 'sphere', '#ff3366', 0.52, '#111111']
         ];
         levels.forEach(([y, angle, r, shpA, colA, scA, shpB, colB, scB, barCol]) => {
             const pA = [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r];
@@ -4269,7 +4272,7 @@ function initPreplacedArt() {
         });
     }
 
-    // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Opposing sculptural arcs in rich contrast]
+    // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Warm dominant arc in dialogue with complementary olive arc]
     {
         const cx = 22.5, cz = -7.5;
         const steps = 8;
@@ -4285,55 +4288,55 @@ function initPreplacedArt() {
             if (i % 2 === 0 && spread * 2 <= 2.5) {
                 bond(leftP, rightP, '#111111');
             }
-            const leftScale = 2.8 * Math.pow(1 - t * 0.8, 1.3) + 0.35;
+            const leftScale = 2.75 * Math.pow(1 - t * 0.8, 1.3) + 0.35;
             const rightScale = 0.38 + Math.pow(t, 1.35) * 2.75;
-            const leftCol = i % 2 === 0 ? '#111111' : '#88aa55';
-            const rightCol = i % 3 === 0 ? '#ff3366' : (i % 3 === 1 ? '#cc0033' : 'gradient');
-            part(leftP[0], leftP[1], leftP[2], i === 3 ? 'leaf' : 'sphere', leftCol, i === 3 ? 2.4 : leftScale, 0.2, twist, 0);
+            const leftCol = i % 3 === 0 ? '#cc0033' : '#88aa55';
+            const rightCol = i % 3 === 0 ? 'gradient' : (i % 3 === 1 ? '#ff3366' : '#cc0033');
+            part(leftP[0], leftP[1], leftP[2], i === 3 ? 'leaf' : 'sphere', leftCol, i === 3 ? 2.45 : leftScale, 0.2, twist, 0);
             part(rightP[0], rightP[1], rightP[2], i % 2 === 0 ? 'heart' : 'flower', rightCol, rightScale, 0.15, -twist, 0);
         }
         part(cx, 7.75, cz, 'star', 'gradient', 3.4, 0, PI / 4, 0);
-        part(cx, 6.4, cz, 'sphere', '#111111', 0.65);
+        part(cx, 6.4, cz, 'sphere', '#111111', 0.58);
     }
 
     // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Calder-inspired mobile tower]
     {
         const cx = 0, cz = 39.5;
-        part(cx - 0.15, 2.05, cz, 'sphere', '#111111', 3.8);
-        part(cx + 0.35, 3.55, cz + 0.15, 'leaf', '#88aa55', 2.8, 0.35, 0.6, 0.2);
-        part(cx - 0.1, 4.65, cz - 0.05, 'heart', '#cc0033', 1.65, 0, 0.4, 0);
-        part(cx + 0.05, 6.05, cz, 'sphere', 'gradient', 3.35);
-        part(cx - 0.2, 7.65, cz + 0.1, 'star', '#ff3366', 1.65, 0.2, 0.5, 0);
-        // Cantilevered mobile arms
+        part(cx - 0.15, 2.05, cz, 'sphere', '#cc0033', 3.8);
+        part(cx + 0.35, 3.55, cz + 0.15, 'leaf', '#88aa55', 2.85, 0.35, 0.6, 0.2);
+        part(cx - 0.1, 4.65, cz - 0.05, 'heart', '#ff3366', 1.68, 0, 0.4, 0);
+        part(cx + 0.05, 6.05, cz, 'sphere', 'gradient', 3.4);
+        part(cx - 0.2, 7.65, cz + 0.1, 'star', 'gradient', 1.75, 0.2, 0.5, 0);
+        // Cantilevered structural mobile arms
         bond([cx - 2.1, 4.1, cz - 0.45], [cx + 0.3, 4.65, cz], '#111111');
         bond([cx + 0.1, 5.95, cz], [cx + 2.25, 5.35, cz + 0.55], '#111111');
         part(cx - 2.15, 4.05, cz - 0.48, 'flower', '#ff3366', 1.85, 0.2, 0.7, 0);
         part(cx + 2.3, 5.3, cz + 0.58, 'star', '#88aa55', 1.65, 0.3, -0.5, 0);
-        part(cx - 2.45, 4.85, cz - 0.35, 'sphere', '#ffffff', 0.42);
+        part(cx - 2.45, 4.85, cz - 0.35, 'sphere', '#111111', 0.42);
     }
 
-    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Bold architectural totem]
+    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Harmonic vertical totem]
     {
         const cx = -39.5, cz = -15;
         const layers = [
             { y: 1.55, type: 'star', col: '#111111', sc: 4.6, rx: PI / 2, ry: 0 },
-            { y: 2.38, type: 'sphere', col: '#ff3366', sc: 0.8, rx: 0, ry: 0 },
-            { y: 3.2, type: 'leaf', col: '#88aa55', sc: 2.9, rx: 0.2, ry: PI / 4 },
-            { y: 4.15, type: 'flower', col: '#cc0033', sc: 2.6, rx: PI / 2, ry: PI / 5 },
+            { y: 2.38, type: 'sphere', col: '#cc0033', sc: 0.78, rx: 0, ry: 0 },
+            { y: 3.2, type: 'leaf', col: '#88aa55', sc: 3.2, rx: 0.2, ry: PI / 4 },
+            { y: 4.15, type: 'flower', col: '#ff3366', sc: 2.65, rx: PI / 2, ry: PI / 5 },
             { y: 5.05, type: 'star', col: 'gradient', sc: 5.2, rx: PI / 2, ry: PI / 6 },
-            { y: 5.95, type: 'sphere', col: '#111111', sc: 0.72, rx: 0, ry: 0 },
-            { y: 6.78, type: 'leaf', col: '#111111', sc: 2.35, rx: 0.15, ry: PI / 3 },
-            { y: 7.65, type: 'star', col: '#ff3366', sc: 2.8, rx: PI / 2, ry: PI / 2 },
-            { y: 8.45, type: 'heart', col: '#88aa55', sc: 1.55, rx: 0, ry: PI / 4 }
+            { y: 5.95, type: 'sphere', col: '#111111', sc: 0.68, rx: 0, ry: 0 },
+            { y: 6.78, type: 'leaf', col: '#88aa55', sc: 2.55, rx: 0.15, ry: PI / 3 },
+            { y: 7.65, type: 'star', col: '#cc0033', sc: 2.85, rx: PI / 2, ry: PI / 2 },
+            { y: 8.45, type: 'heart', col: 'gradient', sc: 1.6, rx: 0, ry: PI / 4 }
         ];
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
 
-    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Rich chromatic S-ribbon]
+    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [60/30/10 chromatic floral S-ribbon]
     {
         const cx = 39.5, cz = 10;
         const count = 12;
-        const palette = ['#ff3366', '#cc0033', '#88aa55', '#111111', 'gradient'];
+        const palette = ['gradient', '#ff3366', '#cc0033', '#88aa55', '#ff3366', 'gradient', '#88aa55', '#cc0033', '#ff3366', '#88aa55', 'gradient', '#cc0033'];
         for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
             const x = cx + Math.sin(t * PI * 1.8) * (2.05 - t * 0.45);
@@ -4341,7 +4344,7 @@ function initPreplacedArt() {
             const z = cz + Math.cos(t * PI * 1.8) * (1.35 - t * 0.3);
             const sc = 4.7 * Math.pow(1 - t * 0.82, 1.35) + 0.48;
             const shp = i % 3 === 2 ? 'heart' : (i % 4 === 3 ? 'star' : 'flower');
-            part(x, y, z, shp, palette[i % palette.length], sc, 0.38 * t, t * PI * 1.4, 0.25);
+            part(x, y, z, shp, palette[i], sc, 0.38 * t, t * PI * 1.4, 0.25);
             if (i % 2 === 1) {
                 const orbCol = i % 4 === 1 ? '#111111' : '#88aa55';
                 part(x + 0.82, y - 0.22, z - 0.55, 'sphere', orbCol, 0.34 + (1 - t) * 0.58);
@@ -4349,11 +4352,11 @@ function initPreplacedArt() {
         }
     }
 
-    // 8. ECLIPSE — Pasillo Norte (-18, -39.5) [High-drama chromatic portal before the Exterior Garden]
+    // 8. ECLIPSE — Pasillo Norte (-18, -39.5) [Chromatic portal bridging gallery rose/gradient to exterior garden green]
     {
         const cx = -18, cy = 4.45, cz = -39.5;
         const haloR = 3.1;
-        const haloPalette = ['#111111', '#ff3366', '#88aa55', '#cc0033', '#ffffff'];
+        const haloPalette = ['#ff3366', 'gradient', '#cc0033', '#88aa55', '#ff3366', '#111111', '#88aa55'];
         for (let i = 0; i < 14; i++) {
             const a = (i * 2 * PI) / 14;
             const px = cx + Math.cos(a) * haloR;
@@ -4363,9 +4366,9 @@ function initPreplacedArt() {
             const shp = i % 4 === 0 ? 'star' : 'sphere';
             part(px, py, cz, shp, haloPalette[i % haloPalette.length], sc, 0, 0, a);
         }
-        part(cx - 0.38, cy, cz + 0.25, 'sphere', '#111111', 4.2);
+        part(cx - 0.38, cy, cz + 0.25, 'sphere', '#111111', 4.15);
         part(cx + 0.58, cy + 0.24, cz - 0.42, 'flower', 'gradient', 5.4, 0, 0, PI / 8);
-        part(cx + 0.1, cy - 0.15, cz + 0.85, 'leaf', '#88aa55', 2.4, 0.4, 0.6, 0);
+        part(cx + 0.1, cy - 0.15, cz + 0.85, 'leaf', '#88aa55', 3.1, 0.4, 0.6, 0);
     }
 
     window.isGameInitialized = wasInitialized;
