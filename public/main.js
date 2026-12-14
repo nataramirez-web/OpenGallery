@@ -402,7 +402,7 @@ let fxaaPass = null;
 const LOCKED_SAO_INTENSITY = 0.0;
 
 const POSTFX_DEFAULTS = {
-    saoEnabled: true,
+    saoEnabled: false,
     saoOutput: 'default', // 'default' | 'beauty' | 'sao' | 'depth' | 'normal'
     saoBias: 0.5,
     saoIntensity: LOCKED_SAO_INTENSITY,
@@ -439,9 +439,10 @@ function initPostProcessing() {
                 const rtH = Math.max(1, Math.floor(window.innerHeight * dpr));
                 // Matches Three.js webgl_postprocessing_sao.html (depthTexture=false, useNormals=true)
                 saoPass = new THREE.SAOPass(scene, camera, false, true, new THREE.Vector2(rtW, rtH));
+                saoPass.enabled = false; // Ambient Occlusion permanently locked at 0.00
                 saoPass.params.output = THREE.SAOPass.OUTPUT.Default;
                 saoPass.params.saoBias = postFxState.saoBias;
-                saoPass.params.saoIntensity = postFxState.saoIntensity;
+                saoPass.params.saoIntensity = LOCKED_SAO_INTENSITY;
                 saoPass.params.saoScale = postFxState.saoScale;
                 saoPass.params.saoKernelRadius = postFxState.saoKernelRadius;
                 saoPass.params.saoMinResolution = postFxState.saoMinResolution;
@@ -2272,10 +2273,11 @@ const pfxAccent = document.getElementById('pfx-accent');
 const pfxFog = document.getElementById('pfx-fog');
 
 function applyPostFxSettings() {
-    // Keep SAO Ambient Occlusion permanently locked at 0.00 intensity & default pipeline
+    // Keep SAO Ambient Occlusion permanently disabled & locked at 0.00 intensity
+    postFxState.saoEnabled = false;
     postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
     if (saoPass && typeof THREE.SAOPass !== 'undefined') {
-        saoPass.enabled = true;
+        saoPass.enabled = false;
         saoPass.params.output = THREE.SAOPass.OUTPUT.Default;
         saoPass.params.saoIntensity = LOCKED_SAO_INTENSITY;
     }
