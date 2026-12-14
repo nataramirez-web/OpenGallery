@@ -54,7 +54,7 @@ const MUSEUM_ZONES = [
 const PEDESTAL_DATA = [
     { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Doble onda sinusoidal en crescendo suspendida sobre el agua.' },
     { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico blanco abrazando un núcleo obsidiana con satélites mínimos.' },
-    { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESPIRAL CINÉTICA', desc: 'Hélice cónica de barras negras con terminales rosas y flores blancas.' },
+    { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo suspendida sobre el pedestal.' },
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'DIÁLOGO EN CURVA', desc: 'Dos arcos enfrentados en contrapunto invertido de escalas hacia una estrella.' },
     { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CONSTELACIÓN EN EQUILIBRIO', desc: 'Tensión vertical tipo reloj de arena en el eje del corredor sur.' },
     { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical rítmico marcando la perspectiva del corredor oeste.' },
@@ -705,19 +705,216 @@ for (let z = -93.5; z >= -104; z -= 2.6) {
     placeableSurfaces.push(paver);
 }
 
-// Garden Reflecting Mirror Pond (z = -84) + Floating Minimalist Bridge
-const gardenPondMat = new THREE.MeshPhysicalMaterial({
-    color: 0x38bdf8,
-    roughness: 0.06,
-    metalness: 0.25,
-    clearcoat: 1.0,
-    transparent: true,
-    opacity: 0.85
-});
-const gardenPond = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 14), gardenPondMat);
-gardenPond.position.set(0, 0.06, -84);
-gardenPond.receiveShadow = true;
-scene.add(gardenPond);
+// --- GPGPU Interactive Water System (based on Three.js webgl_gpgpu_water.html) ---
+const gpgpuWaterPonds = [];
+const gpgpuWaterMeshes = [];
+
+function createWaterRippleTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 42; i++) {
+        const x = (i * 53) % 256;
+        const y = (i * 97) % 256;
+        const r = 18 + (i % 5) * 10;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        g.addColorStop(0, 'rgba(186, 230, 253, 0.34)');
+        g.addColorStop(0.6, 'rgba(56, 189, 248, 0.1)');
+        g.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    return tex;
+}
+const poolWaterTex = createWaterRippleTexture();
+
+function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specular = 0xe0f2fe, resolution = 128 }) {
+    if (typeof THREE.GPUComputationRenderer === 'undefined') {
+        const fallbackMat = new THREE.MeshPhysicalMaterial({
+            color: 0x38bdf8, map: poolWaterTex, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.86
+        });
+        const fallbackMesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, depth), fallbackMat);
+        fallbackMesh.position.set(x, y - 0.06, z);
+        fallbackMesh.receiveShadow = true;
+        scene.add(fallbackMesh);
+        return null;
+    }
+
+    let gpuCompute = null;
+    let heightmapVariable = null;
+    try {
+        const tryInitGpgpu = (useHalfFloat) => {
+            const comp = new THREE.GPUComputationRenderer(resolution, resolution, renderer);
+            if (useHalfFloat) comp.setDataType(THREE.HalfFloatType);
+
+            const dtHeightmap = comp.createTexture();
+            dtHeightmap.image.data.fill(0);
+
+            const heightmapFragmentShader = `
+                #include <common>
+                uniform vec2 mousePos;
+                uniform float mouseSize;
+                uniform float viscosityConstant;
+                uniform float heightCompensation;
+                uniform vec2 pondBounds;
+
+                void main() {
+                    vec2 cellSize = 1.0 / resolution.xy;
+                    vec2 uv = gl_FragCoord.xy * cellSize;
+
+                    vec4 heightmapValue = texture2D(heightmap, uv);
+                    vec4 north = texture2D(heightmap, uv + vec2(0.0, cellSize.y));
+                    vec4 south = texture2D(heightmap, uv + vec2(0.0, -cellSize.y));
+                    vec4 east  = texture2D(heightmap, uv + vec2(cellSize.x, 0.0));
+                    vec4 west  = texture2D(heightmap, uv + vec2(-cellSize.x, 0.0));
+
+                    float newHeight = ((north.x + south.x + east.x + west.x) * 0.5 - heightmapValue.y) * viscosityConstant;
+
+                    // Interactive ripple impulse at mousePos (in local pond coordinates)
+                    vec2 worldLocal = (uv - vec2(0.5)) * pondBounds;
+                    float mousePhase = clamp(length(worldLocal - mousePos) * PI / mouseSize, 0.0, PI);
+                    newHeight += (cos(mousePhase) + 1.0) * 0.24;
+
+                    // Softly damp right at pond curb edges to avoid edge ringing
+                    float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+                    newHeight *= smoothstep(0.0, 0.04, edgeDist);
+                    newHeight = clamp(newHeight, -2.5, 2.5);
+
+                    heightmapValue.y = heightmapValue.x;
+                    heightmapValue.x = newHeight;
+                    gl_FragColor = heightmapValue;
+                }
+            `;
+
+            const hVar = comp.addVariable('heightmap', heightmapFragmentShader, dtHeightmap);
+            comp.setVariableDependencies(hVar, [hVar]);
+
+            hVar.material.uniforms['mousePos'] = { value: new THREE.Vector2(10000, 10000) };
+            hVar.material.uniforms['mouseSize'] = { value: Math.max(0.85, Math.min(width, depth) * 0.095) };
+            hVar.material.uniforms['viscosityConstant'] = { value: 0.982 };
+            hVar.material.uniforms['heightCompensation'] = { value: 0 };
+            hVar.material.uniforms['pondBounds'] = { value: new THREE.Vector2(width, depth) };
+            hVar.wrapS = THREE.ClampToEdgeWrapping;
+            hVar.wrapT = THREE.ClampToEdgeWrapping;
+
+            const err = comp.init();
+            if (err !== null) return null;
+            return { comp, hVar };
+        };
+
+        const res = tryInitGpgpu(true) || tryInitGpgpu(false);
+        if (res) {
+            gpuCompute = res.comp;
+            heightmapVariable = res.hVar;
+        }
+    } catch (e) {
+        console.warn('GPGPU Water fallback:', e);
+        gpuCompute = null;
+    }
+
+    if (!gpuCompute) {
+        const fallbackMat = new THREE.MeshPhysicalMaterial({
+            color: 0x38bdf8, map: poolWaterTex, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.86
+        });
+        const fallbackMesh = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, depth), fallbackMat);
+        fallbackMesh.position.set(x, y - 0.06, z);
+        fallbackMesh.receiveShadow = true;
+        scene.add(fallbackMesh);
+        return null;
+    }
+
+    // Recessed basin floor underneath the GPGPU water surface for realistic depth
+    const basinFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, depth),
+        new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.85, metalness: 0.1 })
+    );
+    basinFloor.rotation.x = -Math.PI / 2;
+    basinFloor.position.set(x, y - 0.09, z);
+    basinFloor.receiveShadow = true;
+    scene.add(basinFloor);
+
+    // Real-time displaced GPGPU water mesh (matches webgl_gpgpu_water.html normal & height displacement)
+    const waterGeo = new THREE.PlaneGeometry(width, depth, resolution - 1, resolution - 1);
+    const waterUniforms = {
+        heightmap: { value: null },
+        waterCellSize: { value: new THREE.Vector2(1.0 / resolution, 1.0 / resolution) },
+        waterHeightScale: { value: 0.11 },
+        waterNormalScale: { value: 1.9 }
+    };
+
+    const waterMat = new THREE.MeshPhongMaterial({
+        color: color,
+        specular: specular,
+        shininess: 140,
+        map: poolWaterTex,
+        transparent: true,
+        opacity: 0.88
+    });
+
+    waterMat.onBeforeCompile = (shader) => {
+        shader.uniforms.heightmap = waterUniforms.heightmap;
+        shader.uniforms.waterCellSize = waterUniforms.waterCellSize;
+        shader.uniforms.waterHeightScale = waterUniforms.waterHeightScale;
+        shader.uniforms.waterNormalScale = waterUniforms.waterNormalScale;
+
+        shader.vertexShader = shader.vertexShader
+            .replace(
+                '#include <common>',
+                `#include <common>
+                uniform sampler2D heightmap;
+                uniform vec2 waterCellSize;
+                uniform float waterHeightScale;
+                uniform float waterNormalScale;`
+            )
+            .replace(
+                '#include <beginnormal_vertex>',
+                `vec3 objectNormal = normalize(vec3(
+                    (texture2D(heightmap, uv + vec2(-waterCellSize.x, 0.0)).x - texture2D(heightmap, uv + vec2(waterCellSize.x, 0.0)).x) * waterNormalScale,
+                    (texture2D(heightmap, uv + vec2(0.0, -waterCellSize.y)).x - texture2D(heightmap, uv + vec2(0.0, waterCellSize.y)).x) * waterNormalScale,
+                    1.0
+                ));`
+            )
+            .replace(
+                '#include <begin_vertex>',
+                `float gpgpuH = texture2D(heightmap, uv).x;
+                vec3 transformed = vec3(position.x, position.y, position.z + gpgpuH * waterHeightScale);`
+            );
+    };
+
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.set(x, y, z);
+    waterMesh.receiveShadow = true;
+    waterMesh.userData.isGpgpuWater = true;
+    scene.add(waterMesh);
+
+    const pondObj = {
+        mesh: waterMesh,
+        gpuCompute,
+        heightmapVariable,
+        waterUniforms,
+        width,
+        depth,
+        cx: x,
+        cz: z,
+        nextDropTime: 0.6 + Math.random() * 1.4
+    };
+    waterMesh.userData.gpgpuPond = pondObj;
+    gpgpuWaterPonds.push(pondObj);
+    gpgpuWaterMeshes.push(waterMesh);
+    return pondObj;
+}
+
+// Garden Reflecting Mirror Pond (z = -84) powered by GPGPU Water + Floating Minimalist Bridge
+createGpgpuWaterPond({ width: 22, depth: 14, x: 0, y: 0.11, z: -84, color: 0x26a3e6, specular: 0xf0f9ff, resolution: 128 });
 
 const gardenCurbMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
 [
@@ -941,48 +1138,8 @@ function buildMuseumLabyrinth() {
 }
 buildMuseumLabyrinth();
 
-// Living Water Pool (SE room at 22.5, 22.5) with shimmering ripples & stone curb
-function createWaterRippleTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#0ea5e9';
-    ctx.fillRect(0, 0, 256, 256);
-
-    for (let i = 0; i < 42; i++) {
-        const x = (i * 53) % 256;
-        const y = (i * 97) % 256;
-        const r = 18 + (i % 5) * 10;
-        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-        g.addColorStop(0, 'rgba(186, 230, 253, 0.42)');
-        g.addColorStop(0.6, 'rgba(56, 189, 248, 0.12)');
-        g.addColorStop(1, 'rgba(14, 165, 233, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 3);
-    return tex;
-}
-const poolWaterTex = createWaterRippleTexture();
-const poolMat = new THREE.MeshPhysicalMaterial({
-    color: 0x38bdf8,
-    map: poolWaterTex,
-    roughness: 0.08,
-    metalness: 0.25,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    transparent: true,
-    opacity: 0.86
-});
-const pool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), poolMat);
-pool.position.set(22.5, 0.06, 22.5);
-pool.receiveShadow = true;
-scene.add(pool);
+// Living GPGPU Water Pool (SE room at 22.5, 22.5) with real-time interactive waves & stone curb
+createGpgpuWaterPond({ width: 10, depth: 10, x: 22.5, y: 0.11, z: 22.5, color: 0x29a8eb, specular: 0xffffff, resolution: 128 });
 
 // Minimalist stone curb around pool
 const curbMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
@@ -1118,10 +1275,6 @@ function createPedestal(item) {
     pedestalPlaques.push({ mesh: plaque, x: item.x, z: item.z });
 }
 PEDESTAL_DATA.forEach(p => createPedestal(p));
-
-// Share animated water texture with the garden pond too
-gardenPondMat.map = poolWaterTex;
-gardenPondMat.needsUpdate = true;
 
 // Add 6 serene contemplation benches in the Exterior Garden (4 on promenade + 2 by the reflecting pond)
 createMuseumBench(-8.5, -66, Math.PI / 2, 'JARDÍN EXTERIOR · PASEO OESTE', 0, -66);
@@ -2588,18 +2741,37 @@ const geometries = {
 };
 
 // --- Procedural Textures ---
+// Horizontally Mirrored Seamless Gradient Texture (zero seam at u=0/1 and u=0.5 on spheres & 3D sculptures)
 function getGradientTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 512, 512);
+    const w = 512, h = 512, halfW = 256;
+    const halfCanvas = document.createElement('canvas');
+    halfCanvas.width = halfW;
+    halfCanvas.height = h;
+    const hctx = halfCanvas.getContext('2d');
+    const grad = hctx.createLinearGradient(0, 0, halfW, h);
     grad.addColorStop(0, '#e62e5c');
-    grad.addColorStop(0.38, '#ff4d79');
-    grad.addColorStop(0.72, '#ff7e5f');
+    grad.addColorStop(0.36, '#ff4d79');
+    grad.addColorStop(0.7, '#ff7e5f');
     grad.addColorStop(1, '#ffc371');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, halfW, h);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    // Left half normal
+    ctx.drawImage(halfCanvas, 0, 0);
+    // Right half horizontally mirrored so left/right edges meet seamlessly with zero cut
+    ctx.save();
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(halfCanvas, 0, 0);
+    ctx.restore();
+
     const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
     return tex;
 }
@@ -3876,12 +4048,67 @@ function animate() {
     }
     accentParticleGeo.attributes.position.needsUpdate = true;
 
-    // Subtle living water shimmer in interior pool & exterior garden pond
-    poolWaterTex.offset.x += 0.018 * delta;
-    poolWaterTex.offset.y += 0.011 * delta;
+    // Subtle living water shimmer & real-time GPGPU Water Simulation (Interior Pool + Exterior Garden Pond)
+    poolWaterTex.offset.x += 0.012 * delta;
+    poolWaterTex.offset.y += 0.008 * delta;
+
+    const playerPosNow = controls.getObject().position;
+
+    if (gpgpuWaterPonds.length > 0) {
+        // Raycast player gaze onto any GPGPU pond to stir interactive ripples when looking at the water
+        let aimedPond = null;
+        let aimedLocalX = 10000;
+        let aimedLocalY = 10000;
+        if (controls.isLocked && !isEditMode && !isMapOpen && !isPostFxOpen) {
+            raycaster.setFromCamera(center, camera);
+            const waterHits = raycaster.intersectObjects(gpgpuWaterMeshes, false);
+            if (waterHits.length > 0 && waterHits[0].distance < 26) {
+                const hit = waterHits[0];
+                aimedPond = hit.object.userData.gpgpuPond;
+                if (aimedPond) {
+                    aimedLocalX = hit.point.x - aimedPond.cx;
+                    // PlaneGeometry rotated -PI/2 around X maps local +Y to world -Z
+                    aimedLocalY = -(hit.point.z - aimedPond.cz);
+                }
+            }
+        }
+
+        for (let pi = 0; pi < gpgpuWaterPonds.length; pi++) {
+            const pond = gpgpuWaterPonds[pi];
+            const mp = pond.heightmapVariable.material.uniforms['mousePos'].value;
+            let disturbed = false;
+
+            // 1. Visitor looking directly at the water surface
+            if (aimedPond === pond) {
+                mp.set(aimedLocalX, aimedLocalY);
+                disturbed = true;
+            }
+
+            // 2. Visitor stepping/wading near the water surface
+            if (!disturbed && Math.abs(playerPosNow.x - pond.cx) < pond.width * 0.48 &&
+                Math.abs(playerPosNow.z - pond.cz) < pond.depth * 0.48 && playerPosNow.y < 3.0) {
+                mp.set(playerPosNow.x - pond.cx, -(playerPosNow.z - pond.cz));
+                disturbed = true;
+            }
+
+            // 3. Gentle living water droplets so the pond continuously ripples like falling particles touching water
+            if (!disturbed) {
+                if (time >= pond.nextDropTime) {
+                    const rx = (Math.random() - 0.5) * pond.width * 0.78;
+                    const ry = (Math.random() - 0.5) * pond.depth * 0.78;
+                    mp.set(rx, ry);
+                    pond.nextDropTime = time + 0.9 + Math.random() * 1.4;
+                } else {
+                    mp.set(10000, 10000);
+                }
+            }
+
+            pond.gpuCompute.compute();
+            pond.waterUniforms.heightmap.value = pond.gpuCompute.getCurrentRenderTarget(pond.heightmapVariable).texture;
+        }
+    }
 
     // Grand Double Door automatic proximity opening (z = -50, x = 0)
-    const playerPosNow = controls.getObject().position;
     const doorDist = Math.hypot(playerPosNow.x, playerPosNow.z + 50);
     const shouldDoorOpen = doorDist < 13.5 || playerPosNow.z < -50;
     const doorTarget = shouldDoorOpen ? 1 : 0;
@@ -4175,7 +4402,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v13_${++partSeq}`;
+        const id = `museo_v14_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4252,24 +4479,10 @@ function initPreplacedArt() {
         bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#111111');
     }
 
-    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Spacious 5-level kinetic spiral, extreme scale contrast]
+    // 3. ESFERA MONUMENTAL — Ala Oeste (-22.5, 7.5) [Gran pelota escultórica en degradado espejado sin cortes]
     {
         const cx = -22.5, cz = 7.5;
-        const levels = [
-            // [y, angle, radius, shapeA, colA, scaleA, shapeB, colB, scaleB, barCol]
-            [1.95, 0.0, 1.75, 'sphere', 'gradient', 3.45, 'sphere', '#88aa55', 0.54, '#111111'],
-            [3.45, PI * 0.42, 1.65, 'flower', '#ff3366', 3.75, 'sphere', '#88aa55', 0.48, '#111111'],
-            [4.95, PI * 0.84, 1.5, 'sphere', '#88aa55', 2.45, 'star', '#cc0033', 1.35, '#cc0033'],
-            [6.45, PI * 1.26, 1.25, 'heart', 'gradient', 2.75, 'sphere', '#111111', 0.44, '#111111'],
-            [7.85, PI * 1.68, 0.95, 'star', '#cc0033', 2.15, 'sphere', '#ff3366', 0.52, '#111111']
-        ];
-        levels.forEach(([y, angle, r, shpA, colA, scA, shpB, colB, scB, barCol]) => {
-            const pA = [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r];
-            const pB = [cx - Math.cos(angle) * r, y, cz - Math.sin(angle) * r];
-            bond(pA, pB, barCol);
-            part(pA[0], pA[1], pA[2], shpA, colA, scA, 0.22, angle, 0.12);
-            part(pB[0], pB[1], pB[2], shpB, colB, scB, 0, -angle + PI / 2, 0);
-        });
+        part(cx, 4.1, cz, 'sphere', 'gradient', 10.5);
     }
 
     // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Warm dominant arc in dialogue with complementary olive arc]
