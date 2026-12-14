@@ -3463,6 +3463,10 @@ function updateActionHint() {
         actionHintDOM.innerHTML = '<span><kbd>ARRASTRAR / WASD</kbd> MOVER</span><span><kbd>RUEDA / + −</kbd> ESCALAR</span><span><kbd>ESPACIO / CTRL</kbd> ALTURA</span><span><kbd>Q / R</kbd> ROTAR</span><span><kbd>CLIC AFUERA / ESC</kbd> DESELECCIONAR</span>';
         return;
     }
+    if (isFlyMode && !hoveredObject && !hoveredFrame && !hoveredBench) {
+        actionHintDOM.innerHTML = '<span><kbd>WASD</kbd> VOLAR HACIA DONDE MIRAS</span><span><kbd>ESPACIO</kbd> SUBIR</span><span><kbd>CTRL / Q</kbd> BAJAR</span><span><kbd>SHIFT</kbd> RÁPIDO</span><span><kbd>F / 2×ESPACIO</kbd> SALIR</span>';
+        return;
+    }
     if (hoveredBench) {
         actionHintDOM.innerHTML = `<span><kbd>CLIC IZQ / E</kbd> SENTARSE A OBSERVAR (${hoveredBench.userData.label})</span>`;
         return;
@@ -3493,12 +3497,39 @@ function updateActionHint() {
 
 // --- Movement & Keyboard Shortcuts ---
 const velocity = new THREE.Vector3();
+const flyVelocity = new THREE.Vector3();
 const direction = new THREE.Vector3();
+const _flyForward = new THREE.Vector3();
+const _flyRight = new THREE.Vector3();
+const _flyDesired = new THREE.Vector3();
 let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
-let isSprinting = false, moveUp = false;
+let isSprinting = false, moveUp = false, moveDown = false;
+let lastSpaceTapTime = 0;
 
 function resetMovementKeys() {
-    moveForward = moveBackward = moveLeft = moveRight = isSprinting = moveUp = false;
+    moveForward = moveBackward = moveLeft = moveRight = isSprinting = moveUp = moveDown = false;
+}
+
+function setFlyMode(enabled) {
+    if (isFlyMode === enabled) return;
+    if (enabled && isSitting) standUpFromBench(true);
+    isFlyMode = enabled;
+    velocity.set(0, 0, 0);
+    flyVelocity.set(0, 0, 0);
+    if (enabled) {
+        const playerObj = controls.getObject();
+        if (playerObj.position.y < 2.35) {
+            flyVelocity.y = 5.4; // Gentle immediate liftoff feel
+        }
+        playUiTone(523.25, 0.14, 0.04, 'sine');
+    } else {
+        moveUp = false;
+        moveDown = false;
+        playUiTone(392.0, 0.12, 0.04, 'sine');
+    }
+    if (flyIndicatorDOM) flyIndicatorDOM.classList.toggle('hidden', !isFlyMode);
+    updateActionHint();
+    showToast(isFlyMode ? 'MODO VUELO · MIRA Y AVANZA · ESPACIO ↑ · CTRL/Q ↓ · SHIFT RÁPIDO' : 'MODO CAMINAR ACTIVADO');
 }
 
 document.addEventListener('keydown', (e) => {
@@ -3692,10 +3723,7 @@ document.addEventListener('keydown', (e) => {
     // Toggle Fly Mode (F)
     if (key === 'f' && controls.isLocked && !isEditMode) {
         e.preventDefault();
-        isFlyMode = !isFlyMode;
-        velocity.y = 0;
-        flyIndicatorDOM.classList.toggle('hidden', !isFlyMode);
-        showToast(isFlyMode ? 'MODO VUELO ACTIVADO' : 'MODO CAMINAR ACTIVADO');
+        setFlyMode(!isFlyMode);
         return;
     }
 
@@ -3711,9 +3739,22 @@ document.addEventListener('keydown', (e) => {
     if (key === 's' || e.code === 'ArrowDown') moveBackward = true;
     if (key === 'd' || e.code === 'ArrowRight') moveRight = true;
     if (e.key === 'Shift') isSprinting = true;
+    if ((e.key === 'Control' || key === 'q') && controls.isLocked && !isEditMode) {
+        if (isFlyMode) e.preventDefault();
+        moveDown = true;
+    }
     if (e.code === 'Space') {
         if (controls.isLocked && !isEditMode) {
             e.preventDefault();
+            if (!e.repeat) {
+                const now = performance.now();
+                if (now - lastSpaceTapTime < 320) {
+                    lastSpaceTapTime = 0;
+                    setFlyMode(!isFlyMode);
+                    return;
+                }
+                lastSpaceTapTime = now;
+            }
             if (isFlyMode) {
                 moveUp = true;
             } else if (controls.getObject().position.y <= 1.72) {
@@ -3734,6 +3775,7 @@ document.addEventListener('keyup', (e) => {
     if (key === 's' || e.code === 'ArrowDown') moveBackward = false;
     if (key === 'd' || e.code === 'ArrowRight') moveRight = false;
     if (e.key === 'Shift') isSprinting = false;
+    if (e.key === 'Control' || key === 'q') moveDown = false;
     if (e.code === 'Space') moveUp = false;
 });
 
@@ -3965,8 +4007,8 @@ function collidesAt(pos) {
     if (pos.z > -49.0 && Math.abs(pos.x) > 48.2) return true;
     if (pos.z <= -51.0 && Math.abs(pos.x) > 44.5) return true;
 
-    // Grand Double Door threshold (z = -51..-49, x = -5..+5): blocks while closed, opens smoothly
-    if (pos.z < -48.6 && pos.z > -51.4) {
+    // Grand Double Door threshold (z = -51..-49, x = -5..+5): blocks below the 12m wall top so you can fly freely over it
+    if (pos.y < 12.6 && pos.z < -48.6 && pos.z > -51.4) {
         if (Math.abs(pos.x) > 4.4 || doorOpenAmount < 0.35) return true;
     }
 
@@ -4322,6 +4364,62 @@ function animate() {
             const pObj = controls.getObject();
             const targetSeatPos = new THREE.Vector3(sittingBench.x, sittingBench.seatY, sittingBench.z);
             pObj.position.lerp(targetSeatPos, Math.min(1, delta * 6.5));
+        } else if (isFlyMode) {
+            const playerObj = controls.getObject();
+
+            // Intuitive 3D Camera-Directed Flight: WASD glides where you look, Space rises, Ctrl/Q descends, Shift boosts speed
+            camera.getWorldDirection(_flyForward).normalize();
+            _flyRight.crossVectors(_flyForward, camera.up);
+            if (_flyRight.lengthSq() < 1e-6) {
+                _flyRight.set(1, 0, 0);
+            } else {
+                _flyRight.normalize();
+            }
+
+            const fInput = Number(moveForward) - Number(moveBackward);
+            const rInput = Number(moveRight) - Number(moveLeft);
+            const vInput = Number(moveUp) - Number(moveDown);
+
+            _flyDesired.set(0, 0, 0);
+            if (fInput !== 0) _flyDesired.addScaledVector(_flyForward, fInput);
+            if (rInput !== 0) _flyDesired.addScaledVector(_flyRight, rInput);
+            if (vInput !== 0) _flyDesired.y += vInput;
+
+            if (_flyDesired.lengthSq() > 1e-6) {
+                _flyDesired.normalize();
+                const flySpeed = isSprinting ? 22.0 : 12.0;
+                _flyDesired.multiplyScalar(flySpeed);
+            }
+
+            const smooth = 1 - Math.exp(-8.5 * delta);
+            flyVelocity.lerp(_flyDesired, smooth);
+            if (flyVelocity.lengthSq() < 0.0004) flyVelocity.set(0, 0, 0);
+
+            const prevX = playerObj.position.x;
+            const prevY = playerObj.position.y;
+            const prevZ = playerObj.position.z;
+
+            // Smooth X / Z / Y sliding collision
+            playerObj.position.set(prevX + flyVelocity.x * delta, prevY, prevZ);
+            if (collidesAt(playerObj.position)) {
+                playerObj.position.x = prevX;
+                flyVelocity.x = 0;
+            }
+
+            const validX = playerObj.position.x;
+            playerObj.position.set(validX, prevY, prevZ + flyVelocity.z * delta);
+            if (collidesAt(playerObj.position)) {
+                playerObj.position.z = prevZ;
+                flyVelocity.z = 0;
+            }
+
+            const validZ = playerObj.position.z;
+            const nextY = Math.max(1.5, Math.min(28.0, prevY + flyVelocity.y * delta));
+            playerObj.position.set(validX, nextY, validZ);
+            if (collidesAt(playerObj.position)) {
+                playerObj.position.y = prevY;
+                flyVelocity.y = 0;
+            }
         } else {
             velocity.x -= velocity.x * 10.0 * delta;
             velocity.z -= velocity.z * 10.0 * delta;
@@ -4330,7 +4428,7 @@ function animate() {
             direction.x = Number(moveRight) - Number(moveLeft);
             direction.normalize();
 
-            const speed = isFlyMode ? 95.0 : (isSprinting ? 120.0 : 62.0);
+            const speed = isSprinting ? 120.0 : 62.0;
             if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
             if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
 
@@ -4359,18 +4457,12 @@ function animate() {
                 velocity.z = 0;
             }
 
-            // Vertical movement (Fly Mode vs Gravity + Jump)
-            if (isFlyMode) {
-                const vDir = (moveUp ? 1 : 0) - (isSprinting ? 1 : 0);
-                playerObj.position.y += vDir * 10.0 * delta;
-                playerObj.position.y = Math.max(1.2, Math.min(18.5, playerObj.position.y));
-            } else {
-                velocity.y -= 25.0 * delta;
-                playerObj.position.y += velocity.y * delta;
-                if (playerObj.position.y < 1.7) {
-                    velocity.y = 0;
-                    playerObj.position.y = 1.7;
-                }
+            // Gravity + Jump
+            velocity.y -= 25.0 * delta;
+            playerObj.position.y += velocity.y * delta;
+            if (playerObj.position.y < 1.7) {
+                velocity.y = 0;
+                playerObj.position.y = 1.7;
             }
         }
     }

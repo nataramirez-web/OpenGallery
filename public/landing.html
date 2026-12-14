@@ -22,7 +22,7 @@
                 <a href="#controles">Controles</a>
                 <a href="#tecnologia">Tecnología</a>
             </nav>
-            <a href="index.html?v=20261214r" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
+            <a href="index.html?v=20261214s" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
         </div>
     </header>
 
@@ -233,7 +233,7 @@
                     </div>
 
                     <div class="inspector-cta-stack">
-                        <a href="index.html?v=20261214r" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
+                        <a href="index.html?v=20261214s" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
                         <div class="inspector-nav-row">
                             <button id="btn-prev-spot" class="btn btn-outline btn-sm">← ANTERIOR</button>
                             <button id="btn-next-spot" class="btn btn-outline btn-sm">SIGUIENTE →</button>
@@ -377,7 +377,7 @@
             <div class="eyebrow">Open Gallery · Museo 3D</div>
             <h2>Recorre, crea y contempla</h2>
             <p>Elige un punto en el mapa superior o entra directamente por el Atrio Central.</p>
-            <a href="index.html?v=20261214r" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
+            <a href="index.html?v=20261214s" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
         </section>
     </main>
 
@@ -543,7 +543,7 @@
 
         function buildEnterUrl(spot) {
             const params = new URLSearchParams();
-            params.set('v', '20261214r');
+            params.set('v', '20261214s');
             params.set('x', spot.worldX);
             params.set('z', spot.worldZ);
             if (activeAtmo !== 'day') params.set('atmo', activeAtmo);
@@ -633,7 +633,7 @@
                 activeAtmo = btn.dataset.atmo;
                 document.body.setAttribute('data-atmo', activeAtmo);
                 document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
-                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214r' : `index.html?v=20261214r&atmo=${activeAtmo}`;
+                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214s' : `index.html?v=20261214s&atmo=${activeAtmo}`;
                 document.getElementById('nav-enter-btn').href = baseHref;
                 document.getElementById('footer-enter-btn').href = baseHref;
                 document.getElementById('ins-enter-link').href = buildEnterUrl(MAP_SPOTS[activeSpotIdx]);
@@ -643,10 +643,10 @@
         // Interactive Controls Tabs
         const CONTROLS_DATA = {
             move: [
-                ['W A S D / Flechas', 'Caminar por salas, pasillos y jardín exterior'],
-                ['Shift', 'Correr · Bajar en modo vuelo'],
-                ['Espacio', 'Saltar · Subir en modo vuelo'],
-                ['F', 'Activar o salir del modo vuelo libre'],
+                ['W A S D / Flechas', 'Caminar o volar hacia donde miras (en modo vuelo)'],
+                ['Shift', 'Correr · Volar más rápido (turbo)'],
+                ['Espacio / Ctrl · Q', 'Saltar · Subir y bajar en modo vuelo'],
+                ['F / 2× Espacio', 'Activar o salir del modo vuelo libre 3D'],
                 ['Clic Izq / E (en banca)', 'Sentarse a contemplar el espacio (360°)']
             ],
             create: [
