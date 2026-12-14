@@ -30,6 +30,8 @@ const COLOR_OPTIONS = [
     { value: '#ffffff', name: 'BLANCO' },
     { value: '#ff3366', name: 'ROSA' },
     { value: '#cc0033', name: 'CARMESÍ' },
+    { value: '#10b981', name: 'ESMERALDA' },
+    { value: '#84cc16', name: 'LIMA' },
     { value: '#88aa55', name: 'OLIVA' },
     { value: '#111111', name: 'NEGRO' },
     { value: 'gradient', name: 'DEGRADADO' }
@@ -4175,7 +4177,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v9_${++partSeq}`;
+        const id = `museo_v10_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4211,7 +4213,7 @@ function initPreplacedArt() {
     {
         const cx = 22.5, cz = 22.5;
         const count = 11;
-        const wavePalette = ['#ffffff', '#5f9a6e', '#ff3366', '#88aa55'];
+        const wavePalette = ['#22c55e', '#ffffff', '#10b981', '#ff3366', '#84cc16'];
         for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
             const x = cx + (t - 0.5) * 6.0;
@@ -4227,7 +4229,7 @@ function initPreplacedArt() {
             const x = cx + (t - 0.5) * 5.2;
             const y = 2.6 - Math.sin(t * PI * 2) * 1.1;
             const z = cz - Math.cos(t * PI * 2) * 0.85;
-            const col = i % 2 === 0 ? '#111111' : '#2f6f4e';
+            const col = i % 2 === 0 ? '#059669' : '#84cc16';
             part(x, y, z, 'sphere', col, 0.28 + Math.pow(Math.sin(t * PI), 2) * 0.9);
         }
     }
@@ -4235,13 +4237,13 @@ function initPreplacedArt() {
     // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Interior]
     {
         const cx = -22.5, cz = -22.5;
-        part(cx, 4.65, cz, 'leaf', '#ffffff', 7.2, 0.35, 0.4, 0);
+        part(cx, 4.65, cz, 'leaf', '#10b981', 7.2, 0.35, 0.4, 0);
         part(cx, 4.65, cz, 'sphere', '#111111', 3.5);
-        part(cx, 1.45, cz, 'sphere', '#2f6f4e', 1.45);
-        part(cx + 2.5, 3.1, cz + 1.2, 'sphere', '#88aa55', 0.46);
+        part(cx, 1.45, cz, 'sphere', '#84cc16', 1.45);
+        part(cx + 2.5, 3.1, cz + 1.2, 'sphere', '#22c55e', 0.52);
         part(cx - 2.4, 5.8, cz - 1.1, 'sphere', '#ff3366', 0.65);
-        part(cx + 1.4, 7.45, cz - 0.8, 'sphere', '#a3c46c', 0.4);
-        part(cx, 8.2, cz, 'sphere', '#cc0033', 0.48);
+        part(cx + 1.4, 7.45, cz - 0.8, 'sphere', '#84cc16', 0.44);
+        part(cx, 8.2, cz, 'sphere', '#ffffff', 0.48);
     }
 
     // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Interior]
@@ -4255,10 +4257,10 @@ function initPreplacedArt() {
             const r = 1.45 - t * 0.85;
             const pA = [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r];
             const pB = [cx - Math.cos(angle) * r, y, cz - Math.sin(angle) * r];
-            bond(pA, pB, '#111111');
+            bond(pA, pB, i % 2 === 0 ? '#111111' : '#059669');
             const nodeScale = 1.8 - t * 1.38;
-            const sphereCol = i % 2 === 0 ? '#ff3366' : '#5f9a6e';
-            const flowerCol = i % 3 === 1 ? '#a3c46c' : '#ffffff';
+            const sphereCol = i % 2 === 0 ? '#22c55e' : '#ff3366';
+            const flowerCol = i % 3 === 0 ? '#84cc16' : (i % 3 === 1 ? '#10b981' : '#ffffff');
             part(pA[0], pA[1], pA[2], 'sphere', sphereCol, nodeScale);
             part(pB[0], pB[1], pB[2], 'flower', flowerCol, nodeScale * 1.05, 0, -angle + PI / 2, 0);
         }
@@ -4282,13 +4284,13 @@ function initPreplacedArt() {
             }
             const leftScale = 2.7 * Math.pow(1 - t * 0.85, 1.35) + 0.28;
             const rightScale = 0.28 + Math.pow(t, 1.5) * 2.5;
-            const leftCol = i % 3 === 1 ? '#a3c46c' : '#ffffff';
-            const rightCol = i % 3 === 0 ? '#ff3366' : (i % 3 === 1 ? '#88aa55' : '#2f6f4e');
+            const leftCol = i % 2 === 0 ? '#22c55e' : '#ffffff';
+            const rightCol = i % 3 === 0 ? '#ff3366' : (i % 3 === 1 ? '#84cc16' : '#10b981');
             part(leftP[0], leftP[1], leftP[2], 'sphere', leftCol, leftScale);
             part(rightP[0], rightP[1], rightP[2], i % 2 === 0 ? 'heart' : 'sphere', rightCol, rightScale);
         }
-        part(cx, 7.45, cz, 'star', '#ffffff', 3.0, 0, PI / 4, 0);
-        part(cx, 6.25, cz, 'sphere', '#2f6f4e', 0.48);
+        part(cx, 7.45, cz, 'star', '#10b981', 3.0, 0, PI / 4, 0);
+        part(cx, 6.25, cz, 'sphere', '#84cc16', 0.52);
     }
 
     // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Corredor]
@@ -4296,31 +4298,31 @@ function initPreplacedArt() {
         const cx = 0, cz = 39.5;
         const stones = [
             { x: -0.15, y: 2.05, z: 0.0, col: '#111111', sc: 3.8 },
-            { x: 0.45, y: 3.45, z: 0.15, col: '#5f9a6e', sc: 1.85 },
-            { x: 0.0, y: 4.18, z: -0.05, col: '#111111', sc: 0.48 },
-            { x: -0.15, y: 4.58, z: 0.05, col: '#ff3366', sc: 0.32 },
+            { x: 0.45, y: 3.45, z: 0.15, col: '#10b981', sc: 1.95 },
+            { x: 0.0, y: 4.18, z: -0.05, col: '#84cc16', sc: 0.54 },
+            { x: -0.15, y: 4.58, z: 0.05, col: '#ff3366', sc: 0.36 },
             { x: 0.05, y: 5.85, z: 0.0, col: 'gradient', sc: 3.3 },
-            { x: -0.25, y: 7.25, z: 0.1, col: '#a3c46c', sc: 0.58 }
+            { x: -0.25, y: 7.25, z: 0.1, col: '#22c55e', sc: 0.65 }
         ];
         stones.forEach(s => part(cx + s.x, s.y, cz + s.z, 'sphere', s.col, s.sc));
-        part(cx + 2.1, 5.5, cz + 0.5, 'sphere', '#2f6f4e', 0.44);
-        part(cx - 1.9, 3.8, cz - 0.45, 'sphere', '#88aa55', 0.95);
-        part(cx - 2.35, 4.4, cz - 0.35, 'sphere', '#ffffff', 0.32);
+        part(cx + 2.1, 5.5, cz + 0.5, 'sphere', '#84cc16', 0.52);
+        part(cx - 1.9, 3.8, cz - 0.45, 'sphere', '#22c55e', 1.0);
+        part(cx - 2.35, 4.4, cz - 0.35, 'sphere', '#ffffff', 0.34);
     }
 
     // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Corredor]
     {
         const cx = -39.5, cz = -15;
         const layers = [
-            { y: 1.55, type: 'star', col: '#ffffff', sc: 4.5, rx: PI / 2, ry: 0 },
+            { y: 1.55, type: 'star', col: '#22c55e', sc: 4.5, rx: PI / 2, ry: 0 },
             { y: 2.35, type: 'sphere', col: '#111111', sc: 0.65, rx: 0, ry: 0 },
-            { y: 3.15, type: 'leaf', col: '#2f6f4e', sc: 2.6, rx: 0, ry: PI / 4 },
+            { y: 3.15, type: 'leaf', col: '#10b981', sc: 2.6, rx: 0, ry: PI / 4 },
             { y: 4.05, type: 'sphere', col: '#ffffff', sc: 0.5, rx: 0, ry: 0 },
             { y: 4.85, type: 'star', col: 'gradient', sc: 5.0, rx: PI / 2, ry: PI / 6 },
-            { y: 5.75, type: 'sphere', col: '#111111', sc: 0.55, rx: 0, ry: 0 },
-            { y: 6.55, type: 'star', col: '#88aa55', sc: 3.1, rx: PI / 2, ry: PI / 3 },
-            { y: 7.4, type: 'sphere', col: '#ff3366', sc: 0.4, rx: 0, ry: 0 },
-            { y: 7.95, type: 'star', col: '#a3c46c', sc: 1.45, rx: PI / 2, ry: 0 }
+            { y: 5.75, type: 'sphere', col: '#059669', sc: 0.6, rx: 0, ry: 0 },
+            { y: 6.55, type: 'star', col: '#84cc16', sc: 3.1, rx: PI / 2, ry: PI / 3 },
+            { y: 7.4, type: 'sphere', col: '#ff3366', sc: 0.42, rx: 0, ry: 0 },
+            { y: 7.95, type: 'star', col: '#10b981', sc: 1.5, rx: PI / 2, ry: 0 }
         ];
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
@@ -4329,7 +4331,7 @@ function initPreplacedArt() {
     {
         const cx = 39.5, cz = 10;
         const count = 10;
-        const palette = ['#ffffff', '#88aa55', '#ff3366', '#5f9a6e', '#cc0033'];
+        const palette = ['#22c55e', '#ff3366', '#84cc16', '#ffffff', '#10b981'];
         for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
             const x = cx + Math.sin(t * PI * 1.6) * (1.85 - t * 0.4);
@@ -4338,8 +4340,8 @@ function initPreplacedArt() {
             const sc = 4.6 * Math.pow(1 - t * 0.88, 1.4) + 0.32;
             part(x, y, z, 'flower', palette[i % palette.length], sc, 0.35 * t, t * PI * 1.3, 0.2);
             if (i % 2 === 1) {
-                const orbCol = i % 4 === 1 ? '#2f6f4e' : '#111111';
-                part(x + 0.75, y - 0.25, z - 0.5, 'sphere', orbCol, 0.26 + (1 - t) * 0.5);
+                const orbCol = i % 4 === 1 ? '#059669' : '#84cc16';
+                part(x + 0.75, y - 0.25, z - 0.5, 'sphere', orbCol, 0.28 + (1 - t) * 0.52);
             }
         }
     }
@@ -4348,7 +4350,7 @@ function initPreplacedArt() {
     {
         const cx = -18, cy = 4.35, cz = -39.5;
         const haloR = 2.95;
-        const haloPalette = ['#ffffff', '#ffffff', '#88aa55', '#ffffff', '#5f9a6e'];
+        const haloPalette = ['#22c55e', '#ffffff', '#84cc16', '#10b981', '#ffffff'];
         for (let i = 0; i < 14; i++) {
             const a = (i * 2 * PI) / 14;
             const px = cx + Math.cos(a) * haloR;
