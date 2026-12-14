@@ -223,65 +223,9 @@ const skyTextures = {
     night: createSkyTexture('night')
 };
 
-// Optional PMREM environment maps derived from the mirrored HDRI skies & UltraHDR texture
-const skyEnvTextures = {};
-let pmremGen = null;
-function ensurePmremGen() {
-    if (!pmremGen) {
-        pmremGen = new THREE.PMREMGenerator(renderer);
-        pmremGen.compileEquirectangularShader();
-    }
-    return pmremGen;
-}
-
-function getSkyEnvTexture(mode) {
-    if (skyEnvTextures[mode]) return skyEnvTextures[mode];
-    try {
-        skyEnvTextures[mode] = ensurePmremGen().fromEquirectangular(skyTextures[mode]).texture;
-    } catch (e) {
-        skyEnvTextures[mode] = null;
-    }
-    return skyEnvTextures[mode];
-}
-
-// Official Three.js UltraHDR Texture (from webgl_loader_texture_ultrahdr.html: spruit_sunrise_2k.hdr.jpg)
-let ultraHdrTexture = null;
-let ultraHdrEnvTexture = null;
-const ultraHdrLoader = new THREE.TextureLoader();
-ultraHdrLoader.load(
-    'textures/spruit_sunrise_2k.hdr.jpg',
-    (tex) => {
-        tex.mapping = THREE.EquirectangularReflectionMapping;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.encoding = THREE.sRGBEncoding;
-        tex.needsUpdate = true;
-        ultraHdrTexture = tex;
-        try {
-            ultraHdrEnvTexture = ensurePmremGen().fromEquirectangular(tex).texture;
-        } catch (e) {
-            ultraHdrEnvTexture = null;
-        }
-        applyEnvironmentAndSky();
-    },
-    undefined,
-    (err) => {
-        console.warn('No se pudo cargar spruit_sunrise_2k.hdr.jpg, usando cielo procedural espejado:', err);
-    }
-);
-
 function applyEnvironmentAndSky() {
-    const ultraBgOn = typeof postFxState === 'undefined' ? true : postFxState.ultraHdrBgEnabled;
-    const hdriEnvOn = typeof postFxState === 'undefined' ? true : postFxState.hdriEnvEnabled;
-    const useUltraBg = ultraBgOn && ultraHdrTexture;
-    scene.background = useUltraBg ? ultraHdrTexture : skyTextures[currentAtmosphere];
-    if (hdriEnvOn) {
-        scene.environment = (ultraBgOn && ultraHdrEnvTexture)
-            ? ultraHdrEnvTexture
-            : getSkyEnvTexture(currentAtmosphere);
-    } else {
-        scene.environment = null;
-    }
+    scene.background = skyTextures[currentAtmosphere];
+    scene.environment = null;
 }
 
 let currentAtmosphere = 'day';
@@ -417,8 +361,8 @@ const POSTFX_DEFAULTS = {
     bloomStrength: 0.28,
     bloomThreshold: 0.92,
     fxaaEnabled: true,
-    ultraHdrBgEnabled: true,
-    hdriEnvEnabled: true
+    ultraHdrBgEnabled: false,
+    hdriEnvEnabled: false
 };
 
 const postFxState = { ...POSTFX_DEFAULTS };
@@ -1415,7 +1359,6 @@ function setAtmosphere(mode, silent = false) {
     const cfg = ATMOSPHERE_CONFIG[mode];
     if (!cfg) return;
     currentAtmosphere = mode;
-    postFxState.ultraHdrBgEnabled = (mode === 'day');
     applyEnvironmentAndSky();
     scene.fog.color.setHex(cfg.fogColor);
     scene.fog.density = cfg.fogDensity;
