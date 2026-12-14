@@ -22,7 +22,7 @@
                 <a href="#controles">Controles</a>
                 <a href="#tecnologia">Tecnología</a>
             </nav>
-            <a href="index.html?v=20261214w" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
+            <a href="index.html?v=20261214x" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
         </div>
     </header>
 
@@ -233,7 +233,7 @@
                     </div>
 
                     <div class="inspector-cta-stack">
-                        <a href="index.html?v=20261214w" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
+                        <a href="index.html?v=20261214x" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
                         <div class="inspector-nav-row">
                             <button id="btn-prev-spot" class="btn btn-outline btn-sm">← ANTERIOR</button>
                             <button id="btn-next-spot" class="btn btn-outline btn-sm">SIGUIENTE →</button>
@@ -377,7 +377,7 @@
             <div class="eyebrow">Open Gallery · Museo 3D</div>
             <h2>Recorre, crea y contempla</h2>
             <p>Elige un punto en el mapa superior o entra directamente por el Atrio Central.</p>
-            <a href="index.html?v=20261214w" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
+            <a href="index.html?v=20261214x" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
         </section>
     </main>
 
@@ -450,10 +450,10 @@
             {
                 id: 'cascada', code: '07 · PASILLO ESTE', tag: 'PASILLO',
                 title: 'CASCADA DE PÉTALOS',
-                desc: 'Espiral minimalista y contemporánea de nueve corazones esculpidos en suspensión, sin superposición, ascendiendo en escala fina sobre el pasillo este.',
+                desc: 'Composición minimalista de nueve corazones esculpidos con un gran corazón protagonista en degradado rodeado de corazones en escalas muy contrastadas sin superposición.',
                 location: 'Pasillo Este (39, 10)', action: 'Sentarse · Observar · Cuadros',
                 category: ['all', 'sculpture', 'corridor', 'bench', 'frame'], svgX: 466, svgY: 478, worldX: 39.5, worldZ: 10,
-                artSvg: '<svg viewBox="0 0 180 70"><path d="M58 56 C58 56 46 48 46 41 C46 37 49 35 52 35 C55 35 57 37 58 39 C59 37 61 35 64 35 C67 35 70 37 70 41 C70 48 58 56 58 56 Z" fill="#ff7e5f"/><path d="M84 44 C84 44 75 38 75 33 C75 30 77 28 80 28 C82 28 83 30 84 31 C85 30 86 28 88 28 C91 28 93 30 93 33 C93 38 84 44 84 44 Z" fill="#e62e5c"/><path d="M107 32 C107 32 101 28 101 24 C101 22 103 21 105 21 C106 21 107 22 107 23 C107 22 108 21 109 21 C111 21 113 22 113 24 C113 28 107 32 107 32 Z" fill="#88aa55"/><path d="M126 22 C126 22 122 19 122 17 C122 15.5 123 14.5 124.5 14.5 C125.2 14.5 125.8 15 126 15.7 C126.2 15 126.8 14.5 127.5 14.5 C129 14.5 130 15.5 130 17 C130 19 126 22 126 22 Z" fill="#111111"/></svg>'
+                artSvg: '<svg viewBox="0 0 180 70"><path d="M90 54 C90 54 68 40 68 27 C68 20 73 16 79 16 C84 16 88 19 90 23 C92 19 96 16 101 16 C107 16 112 20 112 27 C112 40 90 54 90 54 Z" fill="#ff7e5f"/><path d="M52 50 C52 50 45 45 45 41 C45 38.5 47 37 49 37 C50.5 37 51.5 38 52 39 C52.5 38 53.5 37 55 37 C57 37 59 38.5 59 41 C59 45 52 50 52 50 Z" fill="#e62e5c"/><path d="M126 30 C126 30 120 26 120 22.5 C120 20.5 121.5 19 123.5 19 C124.8 19 125.6 19.8 126 20.7 C126.4 19.8 127.2 19 128.5 19 C130.5 19 132 20.5 132 22.5 C132 26 126 30 126 30 Z" fill="#88aa55"/><path d="M108 16 C108 16 104.5 13.5 104.5 11.5 C104.5 10.3 105.4 9.5 106.5 9.5 C107.2 9.5 107.7 10 108 10.5 C108.3 10 108.8 9.5 109.5 9.5 C110.6 9.5 111.5 10.3 111.5 11.5 C111.5 13.5 108 16 108 16 Z" fill="#111111"/></svg>'
             },
             {
                 id: 'eclipse', code: '08 · PASILLO NORTE', tag: 'PASILLO',
@@ -543,7 +543,7 @@
 
         function buildEnterUrl(spot) {
             const params = new URLSearchParams();
-            params.set('v', '20261214w');
+            params.set('v', '20261214x');
             params.set('x', spot.worldX);
             params.set('z', spot.worldZ);
             if (activeAtmo !== 'day') params.set('atmo', activeAtmo);
@@ -633,7 +633,7 @@
                 activeAtmo = btn.dataset.atmo;
                 document.body.setAttribute('data-atmo', activeAtmo);
                 document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
-                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214w' : `index.html?v=20261214w&atmo=${activeAtmo}`;
+                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214x' : `index.html?v=20261214x&atmo=${activeAtmo}`;
                 document.getElementById('nav-enter-btn').href = baseHref;
                 document.getElementById('footer-enter-btn').href = baseHref;
                 document.getElementById('ins-enter-link').href = buildEnterUrl(MAP_SPOTS[activeSpotIdx]);

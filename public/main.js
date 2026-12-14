@@ -58,7 +58,7 @@ const PEDESTAL_DATA = [
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
     { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CABEZA MONUMENTAL', desc: 'Escultura gigante de cabeza 3D en degradado satinado en el eje del corredor sur.' },
     { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical de siete niveles suspendidos con separación limpia en el corredor oeste.' },
-    { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Espiral minimalista de nueve corazones suspendidos sin superposición en el pasillo este.' },
+    { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Composición minimalista de nueve corazones con un corazón protagonista monumental y satélites en escala contrastada.' },
     { x: -18, z: -39.5, code: '08', room: 'PASILLO NORTE', title: 'ECLIPSE', desc: 'Halo graduado de 14 perlas junto al pasillo hacia el jardín exterior.' }
 ];
 
@@ -4611,7 +4611,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v22_${++partSeq}`;
+        const id = `museo_v23_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4758,30 +4758,27 @@ function initPreplacedArt() {
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
 
-    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Ultra-fine minimalist contemporary spiral of 9 strictly non-overlapping sculpted hearts]
+    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Ultra-fine minimalist contemporary composition: 1 monumental hero heart + 8 high-contrast delicate hearts, zero overlap]
     {
         const cx = 39.5, cz = 10;
         const heartCascade = [
-            { sc: 2.15, col: 'gradient', y: 2.05, rXY: 0.40, ang: -0.50 },
-            { sc: 1.65, col: '#ffffff',  y: 3.35, rXY: 1.35, ang:  0.15 },
-            { sc: 1.35, col: '#ff3366',  y: 4.45, rXY: 1.65, ang:  0.90 },
-            { sc: 1.12, col: '#cc0033',  y: 5.45, rXY: 1.60, ang:  1.70 },
-            { sc: 0.94, col: '#88aa55',  y: 6.35, rXY: 1.40, ang:  2.50 },
-            { sc: 0.78, col: '#ffffff',  y: 7.15, rXY: 1.15, ang:  3.30 },
-            { sc: 0.64, col: 'gradient', y: 7.88, rXY: 0.90, ang:  4.10 },
-            { sc: 0.52, col: '#ff3366',  y: 8.55, rXY: 0.62, ang:  4.90 },
-            { sc: 0.40, col: '#111111',  y: 9.18, rXY: 0.25, ang:  5.60 }
+            { sc: 0.95, col: '#111111',  y: 1.72, rXY: 1.55, ang: -0.95 },
+            { sc: 0.44, col: '#ffffff',  y: 2.55, rXY: 2.05, ang: -0.25 },
+            { sc: 1.38, col: '#ff3366',  y: 3.10, rXY: 2.35, ang:  0.65 },
+            { sc: 4.35, col: 'gradient', y: 4.45, rXY: 0.22, ang:  1.45, isHero: true },
+            { sc: 0.52, col: '#88aa55',  y: 5.55, rXY: 2.25, ang:  2.40 },
+            { sc: 1.28, col: '#cc0033',  y: 6.75, rXY: 1.85, ang:  3.35 },
+            { sc: 0.38, col: '#ffffff',  y: 7.45, rXY: 1.15, ang:  4.25 },
+            { sc: 0.88, col: '#ff3366',  y: 8.35, rXY: 1.05, ang:  5.10 },
+            { sc: 0.34, col: '#111111',  y: 9.20, rXY: 0.35, ang:  5.85 }
         ];
         heartCascade.forEach((h) => {
             const x = cx + Math.sin(h.ang) * h.rXY;
-            const z = cz + Math.cos(h.ang) * h.rXY * 1.15;
-            part(
-                x, h.y, z,
-                'heart', h.col, h.sc,
-                0.14 * Math.sin(h.ang),
-                h.ang + PI / 2,
-                0.22 * Math.cos(h.ang)
-            );
+            const z = cz + Math.cos(h.ang) * h.rXY * 1.12;
+            const rx = h.isHero ? 0.06 : 0.16 * Math.sin(h.ang);
+            const ry = h.isHero ? PI / 2 - 0.18 : h.ang + PI / 2;
+            const rz = h.isHero ? -0.06 : 0.24 * Math.cos(h.ang);
+            part(x, h.y, z, 'heart', h.col, h.sc, rx, ry, rz);
         });
     }
 
