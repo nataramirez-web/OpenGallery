@@ -56,7 +56,7 @@ const PEDESTAL_DATA = [
     { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico verde oliva suspendido con centro despejado y satélites en órbita.' },
     { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo levitando sobre el pedestal.' },
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
-    { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'ELEFANTE ESCULTÓRICO', desc: 'Escultura contemporánea de elefante con trompa alzada, orejas oliva y colmillos blancos.' },
+    { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CABEZA MONUMENTAL', desc: 'Escultura gigante de cabeza 3D en degradado satinado en el eje del corredor sur.' },
     { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical de siete niveles suspendidos con separación limpia en el corredor oeste.' },
     { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Cinta ascendente en S desde una gran flor base hasta micro-pétalos en el pasillo este.' },
     { x: -18, z: -39.5, code: '08', room: 'PASILLO NORTE', title: 'ECLIPSE', desc: 'Halo graduado de 14 perlas junto al pasillo hacia el jardín exterior.' }
@@ -2180,6 +2180,7 @@ function saveCustomModelsLocally() {
     try {
         const payload = {};
         for (const id in customModels) {
+            if (customModels[id].isBuiltin) continue;
             payload[id] = { id: customModels[id].id, name: customModels[id].name, text: customModels[id].text };
         }
         localStorage.setItem(OBJ_STORAGE_KEY, JSON.stringify(payload));
@@ -2736,6 +2737,8 @@ const sprayGeo = new THREE.PlaneGeometry(1, 1);
 sprayGeo.rotateX(-Math.PI / 2);
 sprayGeo.computeBoundingBox();
 
+const BUILTIN_HEAD_ID = 'builtin_giant_head';
+
 const geometries = {
     flower: flowerGeo,
     leaf: leafGeo,
@@ -2743,8 +2746,10 @@ const geometries = {
     heart: heartGeo,
     star: starGeo,
     stick: stickGeo,
-    spray: sprayGeo
+    spray: sprayGeo,
+    [BUILTIN_HEAD_ID]: sphereGeo
 };
+SHAPE_LABELS[BUILTIN_HEAD_ID] = 'CABEZA GIGANTE';
 
 // --- Procedural Textures ---
 // Horizontally Mirrored Seamless Gradient Texture (zero seam at u=0/1 and u=0.5 on spheres & 3D sculptures)
@@ -2906,6 +2911,9 @@ function placeShape(point, normal, type = currentShapeType, color = currentColor
     const geo = geometries[type] || geometries.flower;
     const isSpray = type === 'spray';
     const mat = getArtMaterial(color, isSpray, isSpray ? opacity : 1.0);
+    if (type === BUILTIN_HEAD_ID) {
+        mat.side = THREE.DoubleSide;
+    }
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(point);
 
@@ -3443,7 +3451,42 @@ document.getElementById('btn-load').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
     [...placedObjects].forEach(obj => removeShape(obj, true));
-    initPreplacedArt();
+    function loadBuiltinHeadModel() {
+    fetch('models/index.obj?v=20261214t')
+        .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+        })
+        .then(objText => {
+            const { geometry, triangles } = parseObjToGeometry(objText);
+            geometries[BUILTIN_HEAD_ID] = geometry;
+            SHAPE_LABELS[BUILTIN_HEAD_ID] = 'CABEZA GIGANTE';
+            placedObjects.forEach(mesh => {
+                if (mesh.userData && mesh.userData.type === BUILTIN_HEAD_ID) {
+                    mesh.geometry = geometry;
+                    if (mesh.material) {
+                        mesh.material.side = THREE.DoubleSide;
+                        mesh.material.needsUpdate = true;
+                    }
+                }
+            });
+            customModels[BUILTIN_HEAD_ID] = {
+                id: BUILTIN_HEAD_ID,
+                name: 'index.obj (Cabeza Gigante)',
+                text: '',
+                triangles,
+                geometry,
+                isBuiltin: true
+            };
+            renderObjLibraryList();
+        })
+        .catch(err => {
+            console.warn('No se pudo cargar models/index.obj:', err);
+        });
+}
+
+loadBuiltinHeadModel();
+initPreplacedArt();
     if (window.socket) {
         window.socket.emit('reset_space', placedObjects.map(serializeMesh));
     }
@@ -4512,7 +4555,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v19_${++partSeq}`;
+        const id = `museo_v20_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4637,55 +4680,11 @@ function initPreplacedArt() {
         part(cx + 2.64, 5.18, cz, 'flower', '#88aa55', 2.25, 0.25, PI / 2, 0.15);
     }
 
-    // 5. ELEFANTE ESCULTÓRICO — Pasillo Sur (0, 39.5) [Contemporary geometric elephant facing North toward the atrium]
+    // 5. CABEZA MONUMENTAL — Pasillo Sur (0, 39.5) [Giant 3D head loaded from public/models/index.obj facing North toward atrium]
     {
         const cx = 0, cz = 39.5;
-
-        // 4 sturdy pillar legs + black feet resting cleanly on the pedestal top (y = 1.0)
-        const elephantLegs = [
-            [cx - 0.82, cz - 0.72, '#ff3366'],
-            [cx + 0.82, cz - 0.72, '#ff3366'],
-            [cx - 0.82, cz + 0.88, '#cc0033'],
-            [cx + 0.82, cz + 0.88, '#cc0033']
-        ];
-        elephantLegs.forEach(([lx, lz, legCol]) => {
-            part(lx, 1.28, lz, 'sphere', '#111111', 1.45);
-            part(lx, 1.82, lz, 'sphere', legCol, 1.65);
-            part(lx, 2.48, lz, 'sphere', legCol, 1.85);
-        });
-
-        // Voluminous rounded elephant torso in seamless mirrored gradient
-        part(cx, 3.35, cz - 0.45, 'sphere', 'gradient', 4.6);
-        part(cx, 3.62, cz + 0.25, 'sphere', 'gradient', 4.9);
-        part(cx, 3.25, cz + 1.05, 'sphere', 'gradient', 4.1);
-
-        // Large expressive head facing North (-Z toward atrium)
-        part(cx, 4.35, cz - 1.55, 'sphere', 'gradient', 3.9);
-        part(cx, 4.82, cz - 1.68, 'sphere', '#ff3366', 2.65);
-        part(cx - 0.68, 4.52, cz - 2.45, 'sphere', '#111111', 0.52); // Left eye
-        part(cx + 0.68, 4.52, cz - 2.45, 'sphere', '#111111', 0.52); // Right eye
-
-        // 2 large sculptural fan ears (olive green heart forms with rounded top & tapered lower lobe)
-        part(cx - 1.52, 4.32, cz - 1.22, 'heart', '#88aa55', 4.6, 0.08, 0.38, 0.22);
-        part(cx + 1.52, 4.32, cz - 1.22, 'heart', '#88aa55', 4.6, 0.08, -0.38, -0.22);
-
-        // 2 crisp white curved tusks flanking the trunk
-        bond([cx - 0.56, 3.62, cz - 2.35], [cx - 0.78, 3.92, cz - 3.35], '#ffffff');
-        part(cx - 0.80, 3.95, cz - 3.38, 'sphere', '#ffffff', 0.42);
-        bond([cx + 0.56, 3.62, cz - 2.35], [cx + 0.78, 3.92, cz - 3.35], '#ffffff');
-        part(cx + 0.80, 3.95, cz - 3.38, 'sphere', '#ffffff', 0.42);
-
-        // Celebratory raised curved trunk sweeping forward (-Z) and upward
-        part(cx, 3.82, cz - 2.58, 'sphere', '#ff3366', 1.85);
-        part(cx, 3.45, cz - 3.12, 'sphere', '#ff3366', 1.55);
-        part(cx, 3.48, cz - 3.68, 'sphere', 'gradient', 1.32);
-        part(cx, 3.92, cz - 4.02, 'sphere', 'gradient', 1.12);
-        part(cx, 4.50, cz - 4.08, 'sphere', '#cc0033', 0.94);
-        part(cx, 5.02, cz - 3.88, 'sphere', '#cc0033', 0.78);
-
-        // Playful tail with olive botanical tuft at the back (+Z)
-        bond([cx, 3.15, cz + 2.10], [cx, 2.42, cz + 2.52], '#111111');
-        part(cx, 2.32, cz + 2.58, 'flower', '#88aa55', 1.25, 0.4, 0, 0);
+        // Normalized index.obj height is 1.2m (min.y = -0.60); at scale 5.4 total height = 6.48m, resting cleanly on pedestal top (y = 1.0)
+        part(cx, 4.24, cz, BUILTIN_HEAD_ID, 'gradient', 5.4, 0, PI, 0);
     }
 
     // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [7 strictly non-overlapping suspended vertical strata]
@@ -4807,6 +4806,41 @@ function applyUrlDeepLink() {
     } catch (e) {}
 }
 
+function loadBuiltinHeadModel() {
+    fetch('models/index.obj?v=20261214t')
+        .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+        })
+        .then(objText => {
+            const { geometry, triangles } = parseObjToGeometry(objText);
+            geometries[BUILTIN_HEAD_ID] = geometry;
+            SHAPE_LABELS[BUILTIN_HEAD_ID] = 'CABEZA GIGANTE';
+            placedObjects.forEach(mesh => {
+                if (mesh.userData && mesh.userData.type === BUILTIN_HEAD_ID) {
+                    mesh.geometry = geometry;
+                    if (mesh.material) {
+                        mesh.material.side = THREE.DoubleSide;
+                        mesh.material.needsUpdate = true;
+                    }
+                }
+            });
+            customModels[BUILTIN_HEAD_ID] = {
+                id: BUILTIN_HEAD_ID,
+                name: 'index.obj (Cabeza Gigante)',
+                text: '',
+                triangles,
+                geometry,
+                isBuiltin: true
+            };
+            renderObjLibraryList();
+        })
+        .catch(err => {
+            console.warn('No se pudo cargar models/index.obj:', err);
+        });
+}
+
+loadBuiltinHeadModel();
 initPreplacedArt();
 applyUrlDeepLink();
 updateActionHint();
