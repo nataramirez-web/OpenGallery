@@ -1483,13 +1483,13 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 
 
-/* POST-PROCESSING & LIGHTING DRAWER (Tecla G) */
+/* GENERAL LIGHTING DRAWER (Tecla G) */
 #postfx-panel {
     position: fixed;
     top: 20px;
     right: 20px;
-    bottom: 20px;
-    width: 316px;
+    max-height: calc(100vh - 40px);
+    width: 306px;
     max-width: calc(100vw - 32px);
     background: rgba(16, 17, 22, 0.9);
     backdrop-filter: blur(14px);

@@ -2261,92 +2261,29 @@ objFileInput.addEventListener('change', (e) => {
 document.getElementById('btn-close-obj-modal').addEventListener('click', () => closeObjUploadModal(true));
 document.getElementById('btn-done-obj-modal').addEventListener('click', () => closeObjUploadModal(true));
 
-// --- Post-Processing & General Lighting Control Drawer (Tecla G) ---
+// --- General Lighting Control Drawer (Tecla G) — Post-Processing / SAO locked (intensity = 0.00) ---
 const postFxPanel = document.getElementById('postfx-panel');
 const btnPostFx = document.getElementById('btn-postfx');
-const pfxSaoEnabled = document.getElementById('pfx-sao-enabled');
-const pfxSaoOutput = document.getElementById('pfx-sao-output');
-const pfxSaoIntensity = document.getElementById('pfx-sao-intensity');
-const pfxSaoBias = document.getElementById('pfx-sao-bias');
-const pfxSaoScale = document.getElementById('pfx-sao-scale');
-const pfxSaoRadius = document.getElementById('pfx-sao-radius');
-const pfxSaoMinRes = document.getElementById('pfx-sao-minres');
-const pfxSaoBlur = document.getElementById('pfx-sao-blur');
-const pfxSaoBlurRadius = document.getElementById('pfx-sao-blur-radius');
-const pfxSaoBlurStdDev = document.getElementById('pfx-sao-blur-stddev');
-const pfxSaoBlurCutoff = document.getElementById('pfx-sao-blur-cutoff');
 const pfxExposure = document.getElementById('pfx-exposure');
 const pfxAmbient = document.getElementById('pfx-ambient');
 const pfxHemi = document.getElementById('pfx-hemi');
 const pfxDir = document.getElementById('pfx-dir');
 const pfxAccent = document.getElementById('pfx-accent');
 const pfxFog = document.getElementById('pfx-fog');
-const pfxBloomEnabled = document.getElementById('pfx-bloom-enabled');
-const pfxBloomStrength = document.getElementById('pfx-bloom-strength');
-const pfxBloomThreshold = document.getElementById('pfx-bloom-threshold');
-const pfxFxaaEnabled = document.getElementById('pfx-fxaa-enabled');
-const pfxUltraHdrBg = document.getElementById('pfx-ultrahdr-bg');
-const pfxHdriEnv = document.getElementById('pfx-hdri-env');
 
 function applyPostFxSettings() {
+    // Keep SAO Ambient Occlusion permanently locked at 0.00 intensity & default pipeline
     postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
-    const isDebugOutput = postFxState.saoOutput === 'sao' || postFxState.saoOutput === 'depth' || postFxState.saoOutput === 'normal';
     if (saoPass && typeof THREE.SAOPass !== 'undefined') {
-        const outputMap = {
-            default: THREE.SAOPass.OUTPUT.Default,
-            beauty: THREE.SAOPass.OUTPUT.Beauty,
-            sao: THREE.SAOPass.OUTPUT.SAO,
-            depth: THREE.SAOPass.OUTPUT.Depth,
-            normal: THREE.SAOPass.OUTPUT.Normal
-        };
-        saoPass.enabled = postFxState.saoEnabled;
-        saoPass.params.output = outputMap[postFxState.saoOutput] ?? THREE.SAOPass.OUTPUT.Default;
-        saoPass.params.saoBias = postFxState.saoBias;
+        saoPass.enabled = true;
+        saoPass.params.output = THREE.SAOPass.OUTPUT.Default;
         saoPass.params.saoIntensity = LOCKED_SAO_INTENSITY;
-        saoPass.params.saoScale = postFxState.saoScale;
-        saoPass.params.saoKernelRadius = postFxState.saoKernelRadius;
-        saoPass.params.saoMinResolution = postFxState.saoMinResolution;
-        saoPass.params.saoBlur = postFxState.saoBlur;
-        saoPass.params.saoBlurRadius = postFxState.saoBlurRadius;
-        saoPass.params.saoBlurStdDev = postFxState.saoBlurStdDev;
-        saoPass.params.saoBlurDepthCutoff = postFxState.saoBlurDepthCutoff;
-    }
-    if (bloomPass) {
-        bloomPass.enabled = postFxState.bloomEnabled && !isDebugOutput;
-        bloomPass.strength = postFxState.bloomStrength;
-        bloomPass.threshold = postFxState.bloomThreshold;
-    }
-    if (fxaaPass) {
-        fxaaPass.enabled = postFxState.fxaaEnabled;
     }
     applyEnvironmentAndSky();
 }
 
 function syncPostFxUI() {
     if (!postFxPanel) return;
-    postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
-    pfxSaoEnabled.checked = postFxState.saoEnabled;
-    pfxSaoOutput.value = postFxState.saoOutput;
-    pfxSaoIntensity.value = LOCKED_SAO_INTENSITY;
-    pfxSaoIntensity.disabled = true;
-    pfxSaoBias.value = postFxState.saoBias;
-    pfxSaoScale.value = postFxState.saoScale;
-    pfxSaoRadius.value = postFxState.saoKernelRadius;
-    pfxSaoMinRes.value = postFxState.saoMinResolution;
-    pfxSaoBlur.checked = postFxState.saoBlur;
-    pfxSaoBlurRadius.value = postFxState.saoBlurRadius;
-    pfxSaoBlurStdDev.value = postFxState.saoBlurStdDev;
-    pfxSaoBlurCutoff.value = postFxState.saoBlurDepthCutoff;
-
-    document.getElementById('val-sao-intensity').textContent = '0.00 · BLOQUEADO';
-    document.getElementById('val-sao-bias').textContent = postFxState.saoBias.toFixed(2);
-    document.getElementById('val-sao-scale').textContent = postFxState.saoScale.toFixed(1);
-    document.getElementById('val-sao-radius').textContent = String(Math.round(postFxState.saoKernelRadius));
-    document.getElementById('val-sao-minres').textContent = postFxState.saoMinResolution.toFixed(2);
-    document.getElementById('val-sao-blur-radius').textContent = String(Math.round(postFxState.saoBlurRadius));
-    document.getElementById('val-sao-blur-stddev').textContent = postFxState.saoBlurStdDev.toFixed(1);
-    document.getElementById('val-sao-blur-cutoff').textContent = postFxState.saoBlurDepthCutoff.toFixed(3);
-
     postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.atmo === currentAtmosphere);
     });
@@ -2365,16 +2302,6 @@ function syncPostFxUI() {
     document.getElementById('val-dir').textContent = dirLight.intensity.toFixed(2);
     document.getElementById('val-accent').textContent = accentInt.toFixed(2);
     document.getElementById('val-fog').textContent = (scene.fog ? scene.fog.density : 0).toFixed(4);
-
-    pfxBloomEnabled.checked = postFxState.bloomEnabled;
-    pfxBloomStrength.value = postFxState.bloomStrength;
-    pfxBloomThreshold.value = postFxState.bloomThreshold;
-    document.getElementById('val-bloom-strength').textContent = postFxState.bloomStrength.toFixed(2);
-    document.getElementById('val-bloom-threshold').textContent = postFxState.bloomThreshold.toFixed(2);
-
-    pfxFxaaEnabled.checked = postFxState.fxaaEnabled;
-    if (pfxUltraHdrBg) pfxUltraHdrBg.checked = postFxState.ultraHdrBgEnabled;
-    pfxHdriEnv.checked = postFxState.hdriEnvEnabled;
 }
 
 function openPostFxPanel() {
@@ -2427,67 +2354,13 @@ if (postFxPanel) {
         applyPostFxSettings();
         setAtmosphere(currentAtmosphere, true);
         syncPostFxUI();
-        showToast('POSTPROCESADO SAO E ILUMINACIÓN RESTABLECIDOS');
+        showToast('ILUMINACIÓN RESTABLECIDA');
     });
 
     postFxPanel.querySelectorAll('.postfx-atmo-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             setAtmosphere(btn.dataset.atmo, false);
         });
-    });
-
-    pfxSaoEnabled.addEventListener('change', () => {
-        postFxState.saoEnabled = pfxSaoEnabled.checked;
-        applyPostFxSettings();
-    });
-    pfxSaoOutput.addEventListener('change', () => {
-        postFxState.saoOutput = pfxSaoOutput.value;
-        applyPostFxSettings();
-    });
-    pfxSaoIntensity.addEventListener('input', () => {
-        postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
-        pfxSaoIntensity.value = LOCKED_SAO_INTENSITY;
-        document.getElementById('val-sao-intensity').textContent = '0.00 · BLOQUEADO';
-        applyPostFxSettings();
-    });
-    pfxSaoBias.addEventListener('input', () => {
-        postFxState.saoBias = parseFloat(pfxSaoBias.value);
-        document.getElementById('val-sao-bias').textContent = postFxState.saoBias.toFixed(2);
-        applyPostFxSettings();
-    });
-    pfxSaoScale.addEventListener('input', () => {
-        postFxState.saoScale = parseFloat(pfxSaoScale.value);
-        document.getElementById('val-sao-scale').textContent = postFxState.saoScale.toFixed(1);
-        applyPostFxSettings();
-    });
-    pfxSaoRadius.addEventListener('input', () => {
-        postFxState.saoKernelRadius = parseFloat(pfxSaoRadius.value);
-        document.getElementById('val-sao-radius').textContent = String(Math.round(postFxState.saoKernelRadius));
-        applyPostFxSettings();
-    });
-    pfxSaoMinRes.addEventListener('input', () => {
-        postFxState.saoMinResolution = parseFloat(pfxSaoMinRes.value);
-        document.getElementById('val-sao-minres').textContent = postFxState.saoMinResolution.toFixed(2);
-        applyPostFxSettings();
-    });
-    pfxSaoBlur.addEventListener('change', () => {
-        postFxState.saoBlur = pfxSaoBlur.checked;
-        applyPostFxSettings();
-    });
-    pfxSaoBlurRadius.addEventListener('input', () => {
-        postFxState.saoBlurRadius = parseFloat(pfxSaoBlurRadius.value);
-        document.getElementById('val-sao-blur-radius').textContent = String(Math.round(postFxState.saoBlurRadius));
-        applyPostFxSettings();
-    });
-    pfxSaoBlurStdDev.addEventListener('input', () => {
-        postFxState.saoBlurStdDev = parseFloat(pfxSaoBlurStdDev.value);
-        document.getElementById('val-sao-blur-stddev').textContent = postFxState.saoBlurStdDev.toFixed(1);
-        applyPostFxSettings();
-    });
-    pfxSaoBlurCutoff.addEventListener('input', () => {
-        postFxState.saoBlurDepthCutoff = parseFloat(pfxSaoBlurCutoff.value);
-        document.getElementById('val-sao-blur-cutoff').textContent = postFxState.saoBlurDepthCutoff.toFixed(3);
-        applyPostFxSettings();
     });
 
     pfxExposure.addEventListener('input', () => {
@@ -2521,35 +2394,7 @@ if (postFxPanel) {
         document.getElementById('val-fog').textContent = v.toFixed(4);
     });
 
-    pfxBloomEnabled.addEventListener('change', () => {
-        postFxState.bloomEnabled = pfxBloomEnabled.checked;
-        applyPostFxSettings();
-    });
-    pfxBloomStrength.addEventListener('input', () => {
-        postFxState.bloomStrength = parseFloat(pfxBloomStrength.value);
-        document.getElementById('val-bloom-strength').textContent = postFxState.bloomStrength.toFixed(2);
-        applyPostFxSettings();
-    });
-    pfxBloomThreshold.addEventListener('input', () => {
-        postFxState.bloomThreshold = parseFloat(pfxBloomThreshold.value);
-        document.getElementById('val-bloom-threshold').textContent = postFxState.bloomThreshold.toFixed(2);
-        applyPostFxSettings();
-    });
-    pfxFxaaEnabled.addEventListener('change', () => {
-        postFxState.fxaaEnabled = pfxFxaaEnabled.checked;
-        applyPostFxSettings();
-    });
-    if (pfxUltraHdrBg) {
-        pfxUltraHdrBg.addEventListener('change', () => {
-            postFxState.ultraHdrBgEnabled = pfxUltraHdrBg.checked;
-            applyPostFxSettings();
-        });
-    }
-    pfxHdriEnv.addEventListener('change', () => {
-        postFxState.hdriEnvEnabled = pfxHdriEnv.checked;
-        applyPostFxSettings();
-    });
-
+    applyPostFxSettings();
     syncPostFxUI();
 }
 
