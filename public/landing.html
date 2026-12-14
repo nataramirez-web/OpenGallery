@@ -22,7 +22,7 @@
                 <a href="#controles">Controles</a>
                 <a href="#tecnologia">Tecnología</a>
             </nav>
-            <a href="index.html" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
+            <a href="index.html?v=20261214q" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
         </div>
     </header>
 
@@ -233,7 +233,7 @@
                     </div>
 
                     <div class="inspector-cta-stack">
-                        <a href="index.html" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
+                        <a href="index.html?v=20261214q" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
                         <div class="inspector-nav-row">
                             <button id="btn-prev-spot" class="btn btn-outline btn-sm">← ANTERIOR</button>
                             <button id="btn-next-spot" class="btn btn-outline btn-sm">SIGUIENTE →</button>
@@ -377,7 +377,7 @@
             <div class="eyebrow">Open Gallery · Museo 3D</div>
             <h2>Recorre, crea y contempla</h2>
             <p>Elige un punto en el mapa superior o entra directamente por el Atrio Central.</p>
-            <a href="index.html" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
+            <a href="index.html?v=20261214q" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
         </section>
     </main>
 
@@ -410,10 +410,10 @@
             {
                 id: 'nucleo', code: '02 · SALA NOROESTE', tag: 'ESCULTURA',
                 title: 'NÚCLEO EN ÓRBITA',
-                desc: 'Nudo escultórico verde oliva suspendido con centro despejado, estrella rosa interior y constelación de satélites en órbita.',
+                desc: 'Nudo escultórico verde oliva suspendido con centro completamente despejado y constelación de satélites en órbita.',
                 location: 'Sala NO (-22, -22)', action: 'Editar · Pintar · Observar',
                 category: ['all', 'sculpture'], svgX: 172, svgY: 348, worldX: -22.5, worldZ: -22.5,
-                artSvg: '<svg viewBox="0 0 180 70"><ellipse cx="90" cy="36" rx="34" ry="20" fill="none" stroke="#88aa55" stroke-width="5"/><polygon points="90,22 94,32 104,36 94,40 90,50 86,40 76,36 86,32" fill="#ff3366"/><circle cx="56" cy="24" r="3.5" fill="#e62e5c"/><circle cx="126" cy="44" r="4" fill="#88aa55"/><circle cx="90" cy="14" r="2.5" fill="currentColor"/></svg>'
+                artSvg: '<svg viewBox="0 0 180 70"><ellipse cx="90" cy="36" rx="34" ry="20" fill="none" stroke="#88aa55" stroke-width="5"/><circle cx="56" cy="24" r="3.5" fill="#e62e5c"/><circle cx="126" cy="44" r="4" fill="#88aa55"/><circle cx="90" cy="14" r="2.5" fill="currentColor"/></svg>'
             },
             {
                 id: 'esfera', code: '03 · ALA OESTE', tag: 'ESCULTURA',
@@ -543,6 +543,7 @@
 
         function buildEnterUrl(spot) {
             const params = new URLSearchParams();
+            params.set('v', '20261214q');
             params.set('x', spot.worldX);
             params.set('z', spot.worldZ);
             if (activeAtmo !== 'day') params.set('atmo', activeAtmo);
@@ -632,7 +633,7 @@
                 activeAtmo = btn.dataset.atmo;
                 document.body.setAttribute('data-atmo', activeAtmo);
                 document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
-                const baseHref = activeAtmo === 'day' ? 'index.html' : `index.html?atmo=${activeAtmo}`;
+                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214q' : `index.html?v=20261214q&atmo=${activeAtmo}`;
                 document.getElementById('nav-enter-btn').href = baseHref;
                 document.getElementById('footer-enter-btn').href = baseHref;
                 document.getElementById('ins-enter-link').href = buildEnterUrl(MAP_SPOTS[activeSpotIdx]);
