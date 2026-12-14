@@ -53,9 +53,9 @@ const MUSEUM_ZONES = [
 
 const PEDESTAL_DATA = [
     { x: 22.5, z: 22.5, code: '01', room: 'SALA DEL ESTANQUE', title: 'ONDA PERPETUA', desc: 'Repetición rítmica de esferas en onda sinusoidal suspendida sobre el estanque.' },
-    { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico blanco abrazando un núcleo obsidiana con satélites mínimos.' },
+    { x: -22.5, z: -22.5, code: '02', room: 'SALA NOROESTE', title: 'NÚCLEO EN ÓRBITA', desc: 'Nudo escultórico negro suspendido con estrella rosa y satélites en órbita.' },
     { x: -22.5, z: 7.5, code: '03', room: 'ALA OESTE', title: 'ESFERA MONUMENTAL', desc: 'Gran esfera escultórica en degradado continuo suspendida sobre el pedestal.' },
-    { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'DIÁLOGO EN CURVA', desc: 'Dos arcos enfrentados en contrapunto invertido de escalas hacia una estrella.' },
+    { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
     { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CONSTELACIÓN EN EQUILIBRIO', desc: 'Tensión vertical tipo reloj de arena en el eje del corredor sur.' },
     { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical rítmico marcando la perspectiva del corredor oeste.' },
     { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Cinta ascendente en S desde una gran flor base hasta micro-pétalos en el pasillo este.' },
@@ -1218,23 +1218,23 @@ function createPedestalPlaqueTexture(item) {
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 512, 192);
-    ctx.fillStyle = '#e62e5c';
+    ctx.fillStyle = '#111111';
     ctx.fillRect(0, 0, 12, 192);
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, 508, 188);
 
-    ctx.fillStyle = '#e62e5c';
-    ctx.font = '600 26px sans-serif';
-    ctx.fillText(`${item.code || '00'}  ·  ${item.room || 'GALERÍA'}`, 34, 58);
+    ctx.fillStyle = '#000000';
+    ctx.font = '600 24px sans-serif';
+    ctx.fillText(`${item.code || '00'}  ·  ${item.room || 'GALERÍA'}`, 34, 56);
 
-    ctx.fillStyle = '#141418';
-    ctx.font = '600 34px sans-serif';
-    ctx.fillText((item.title || 'OBRA').slice(0, 26), 34, 112);
+    ctx.fillStyle = '#000000';
+    ctx.font = '700 36px sans-serif';
+    ctx.fillText((item.title || 'OBRA').slice(0, 26), 34, 114);
 
-    ctx.fillStyle = '#666672';
-    ctx.font = '400 18px sans-serif';
-    ctx.fillText('OPEN GALLERY · COLECCIÓN PERMANENTE', 34, 156);
+    ctx.fillStyle = '#111111';
+    ctx.font = '500 18px sans-serif';
+    ctx.fillText('OPEN GALLERY · COLECCIÓN PERMANENTE', 34, 158);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.encoding = THREE.sRGBEncoding;
@@ -1253,9 +1253,7 @@ function createPedestal(item) {
     collidableBoxes.push(new THREE.Box3().setFromObject(mesh));
     placeableSurfaces.push(mesh);
 
-    // Mount sleek museum plaque facing the atrium — fades in smoothly as you walk near
-    const toCenterAngle = Math.atan2(-item.x, -item.z);
-    const snappedAngle = Math.round(toCenterAngle / (Math.PI / 2)) * (Math.PI / 2);
+    // Mount sleek museum plaque on ALL 4 SIDES of the pedestal so the title is readable in black from every angle
     const plaqueTex = createPedestalPlaqueTexture(item);
     const plaqueMat = new THREE.MeshBasicMaterial({
         map: plaqueTex,
@@ -1263,16 +1261,24 @@ function createPedestal(item) {
         opacity: 0,
         toneMapped: false
     });
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.43), plaqueMat);
-    const dist = size / 2 + 0.015;
-    plaque.position.set(
-        item.x + Math.sin(snappedAngle) * dist,
-        0.56,
-        item.z + Math.cos(snappedAngle) * dist
-    );
-    plaque.rotation.y = snappedAngle;
-    scene.add(plaque);
-    pedestalPlaques.push({ mesh: plaque, x: item.x, z: item.z });
+    const plaqueGeo = new THREE.PlaneGeometry(1.3, 0.49);
+    const dist = size / 2 + 0.016;
+    const sides = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    let firstPlaque = null;
+    for (let s = 0; s < sides.length; s++) {
+        const ang = sides[s];
+        const plaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+        plaque.position.set(
+            item.x + Math.sin(ang) * dist,
+            0.54,
+            item.z + Math.cos(ang) * dist
+        );
+        plaque.rotation.y = ang;
+        scene.add(plaque);
+        if (!firstPlaque) firstPlaque = plaque;
+    }
+    // Single entry per pedestal updates the shared material opacity for all 4 sides cleanly
+    pedestalPlaques.push({ mesh: firstPlaque, x: item.x, z: item.z });
 }
 PEDESTAL_DATA.forEach(p => createPedestal(p));
 
@@ -4402,7 +4408,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v15_${++partSeq}`;
+        const id = `museo_v16_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4457,14 +4463,11 @@ function initPreplacedArt() {
         }
     }
 
-    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5)
+    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Black sculptural knot, hollow center, no crossing rod]
     {
         const cx = -22.5, cz = -22.5;
-        // Luminous gradient sculptural knot embracing deep crimson core & rose star
-        part(cx, 4.75, cz, 'leaf', 'gradient', 7.4, 0.38, 0.45, 0);
-        part(cx, 4.75, cz, 'sphere', '#cc0033', 3.4);
+        part(cx, 4.75, cz, 'leaf', '#111111', 7.4, 0.38, 0.45, 0);
         part(cx, 4.75, cz, 'star', '#ff3366', 4.6, PI / 4, PI / 6, 0);
-        // Complementary olive botanical base & satellites
         part(cx, 1.5, cz, 'flower', '#88aa55', 2.45, PI / 2, 0, 0);
         const orbitNodes = [
             [cx + 2.7, 3.0, cz + 1.3, 'heart', '#ff3366', 1.2, 0.2, 0.8],
@@ -4476,7 +4479,6 @@ function initPreplacedArt() {
         orbitNodes.forEach(([ox, oy, oz, shp, col, sc, rx, ry]) => {
             part(ox, oy, oz, shp, col, sc, rx, ry, 0);
         });
-        bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#111111');
     }
 
     // 3. ESFERA MONUMENTAL — Ala Oeste (-22.5, 7.5) [Gran pelota escultórica en degradado espejado sin cortes]
@@ -4485,31 +4487,51 @@ function initPreplacedArt() {
         part(cx, 4.1, cz, 'sphere', 'gradient', 10.5);
     }
 
-    // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Warm dominant arc in dialogue with complementary olive arc]
+    // 4. FAUNA ESCULTÓRICA — Ala Este (22.5, -7.5) [Contemporary stylized geometric animal sculpture facing the atrium]
     {
         const cx = 22.5, cz = -7.5;
-        const steps = 8;
-        for (let i = 0; i < steps; i++) {
-            const t = i / (steps - 1);
-            const y = 1.55 + t * 5.25;
-            const spread = Math.sin(t * PI) * 1.85 + 0.55;
-            const twist = t * 1.1;
 
-            const leftP = [cx - spread * Math.cos(twist), y, cz - spread * Math.sin(twist)];
-            const rightP = [cx + spread * Math.cos(twist), y, cz + spread * Math.sin(twist)];
+        // 4 standing legs + rounded paws resting on the pedestal top (y = 1.0)
+        const legs = [
+            [[cx - 1.05, 1.18, cz + 0.56], [cx - 0.88, 2.82, cz + 0.48], '#ff3366'],
+            [[cx - 1.05, 1.18, cz - 0.56], [cx - 0.88, 2.82, cz - 0.48], '#ff3366'],
+            [[cx + 1.12, 1.18, cz + 0.56], [cx + 0.95, 2.82, cz + 0.48], '#cc0033'],
+            [[cx + 1.12, 1.18, cz - 0.56], [cx + 0.95, 2.82, cz - 0.48], '#cc0033']
+        ];
+        legs.forEach(([paw, hip, legCol]) => {
+            // Paw
+            part(paw[0], paw[1], paw[2], 'sphere', '#111111', 0.92);
+            // Sculpted plump balloon-style leg segments + core strut
+            bond(paw, hip, legCol);
+            part((paw[0] + hip[0]) * 0.5, (paw[1] + hip[1]) * 0.5, (paw[2] + hip[2]) * 0.5, 'sphere', legCol, 1.32);
+            part(hip[0], hip[1] - 0.25, hip[2], 'sphere', legCol, 1.48);
+        });
 
-            if (i % 2 === 0 && spread * 2 <= 2.5) {
-                bond(leftP, rightP, '#111111');
-            }
-            const leftScale = 2.75 * Math.pow(1 - t * 0.8, 1.3) + 0.35;
-            const rightScale = 0.38 + Math.pow(t, 1.35) * 2.75;
-            const leftCol = i % 3 === 0 ? '#cc0033' : '#88aa55';
-            const rightCol = i % 3 === 0 ? 'gradient' : (i % 3 === 1 ? '#ff3366' : '#cc0033');
-            part(leftP[0], leftP[1], leftP[2], i === 3 ? 'leaf' : 'sphere', leftCol, i === 3 ? 2.45 : leftScale, 0.2, twist, 0);
-            part(rightP[0], rightP[1], rightP[2], i % 2 === 0 ? 'heart' : 'flower', rightCol, rightScale, 0.15, -twist, 0);
-        }
-        part(cx, 7.75, cz, 'star', 'gradient', 3.4, 0, PI / 4, 0);
-        part(cx, 6.4, cz, 'sphere', '#111111', 0.58);
+        // Sculpted horizontal animal torso (chest -> waist -> haunches) in seamless mirrored gradient
+        part(cx - 0.88, 3.2, cz, 'sphere', 'gradient', 3.25);
+        part(cx + 0.05, 3.08, cz, 'sphere', 'gradient', 2.65);
+        part(cx + 0.98, 3.18, cz, 'sphere', 'gradient', 3.05);
+
+        // Rising neck + olive botanical collar
+        part(cx - 1.28, 3.85, cz, 'sphere', '#ff3366', 2.05);
+        part(cx - 1.56, 4.48, cz, 'sphere', '#ff3366', 1.75);
+        part(cx - 1.38, 4.08, cz, 'flower', '#88aa55', 2.35, PI / 2 - 0.35, 0, 0);
+
+        // Expressive animal head (facing -X toward atrium): cranium, snout, black nose, 2 eyes, 2 upright pointed ears
+        part(cx - 1.76, 5.18, cz, 'sphere', 'gradient', 2.55);
+        part(cx - 2.42, 4.94, cz, 'sphere', '#ff3366', 1.62);
+        part(cx - 2.88, 4.88, cz, 'sphere', '#cc0033', 1.05);
+        part(cx - 3.22, 4.96, cz, 'sphere', '#111111', 0.55); // Nose tip
+        part(cx - 2.22, 5.4, cz + 0.5, 'sphere', '#111111', 0.42); // Left eye
+        part(cx - 2.22, 5.4, cz - 0.5, 'sphere', '#111111', 0.42); // Right eye
+        // Upright sculpted olive ears (inverted 3D heart forms tapering gracefully upward)
+        part(cx - 1.58, 6.22, cz + 0.46, 'heart', '#88aa55', 2.15, 0, PI / 2, PI - 0.16);
+        part(cx - 1.58, 6.22, cz - 0.46, 'heart', '#88aa55', 2.15, 0, PI / 2, PI + 0.16);
+
+        // Sweeping upturned tail behind haunches (+X)
+        part(cx + 1.82, 3.68, cz, 'sphere', '#cc0033', 1.48);
+        part(cx + 2.32, 4.38, cz, 'sphere', '#ff3366', 1.75);
+        part(cx + 2.64, 5.18, cz, 'flower', '#88aa55', 2.25, 0.25, PI / 2, 0.15);
     }
 
     // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Calder-inspired mobile tower]
@@ -4581,7 +4603,6 @@ function initPreplacedArt() {
         }
         part(cx - 0.38, cy, cz + 0.25, 'sphere', '#111111', 4.15);
         part(cx + 0.58, cy + 0.24, cz - 0.42, 'flower', 'gradient', 5.4, 0, 0, PI / 8);
-        part(cx + 0.1, cy - 0.15, cz + 0.85, 'leaf', '#88aa55', 3.1, 0.4, 0.6, 0);
     }
 
     window.isGameInitialized = wasInitialized;
