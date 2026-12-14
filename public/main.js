@@ -233,53 +233,57 @@ const ATMOSPHERE_ORDER = ['day', 'sunset', 'night'];
 const ATMOSPHERE_CONFIG = {
     day: {
         label: 'DÍA',
-        fogColor: 0xebdce5, fogDensity: 0.007,
-        ambientColor: 0xffe3ec, ambientInt: 0.45,
-        hemiSky: 0x7dd3fc, hemiGround: 0x831843, hemiInt: 0.45,
-        dirColor: 0xfff7ed, dirInt: 0.75, dirPos: [40, 50, -30],
-        exposure: 0.85, nightLightsInt: 0.0
+        fogColor: 0xdce7f3, fogDensity: 0.0062,
+        ambientColor: 0xf7eef2, ambientInt: 0.36,
+        hemiSky: 0x9ad8ff, hemiGround: 0x2d4a2b, hemiInt: 0.72,
+        dirColor: 0xfff8ef, dirInt: 0.85, dirPos: [55, 72, -18],
+        exposure: 0.86, nightLightsInt: 0.0
     },
     sunset: {
         label: 'ATARDECER',
-        fogColor: 0xf4c7c3, fogDensity: 0.0085,
-        ambientColor: 0xffcbb8, ambientInt: 0.42,
-        hemiSky: 0xfb923c, hemiGround: 0x6b1d45, hemiInt: 0.5,
-        dirColor: 0xffb36b, dirInt: 1.05, dirPos: [62, 18, -42],
+        fogColor: 0xf2c9c4, fogDensity: 0.0078,
+        ambientColor: 0xffcbb8, ambientInt: 0.38,
+        hemiSky: 0xfb923c, hemiGround: 0x3b4a2b, hemiInt: 0.58,
+        dirColor: 0xffb36b, dirInt: 1.05, dirPos: [62, 22, -42],
         exposure: 0.9, nightLightsInt: 0.35
     },
     night: {
         label: 'NOCHE',
         fogColor: 0x101326, fogDensity: 0.011,
         ambientColor: 0x8da2fb, ambientInt: 0.22,
-        hemiSky: 0x3b82f6, hemiGround: 0x3b0764, hemiInt: 0.28,
-        dirColor: 0xc7d2fe, dirInt: 0.38, dirPos: [-35, 48, 35],
+        hemiSky: 0x3b82f6, hemiGround: 0x16241a, hemiInt: 0.32,
+        dirColor: 0xc7d2fe, dirInt: 0.38, dirPos: [-35, 48, 20],
         exposure: 0.30, nightLightsInt: 1.45
     }
 };
 
 scene.background = skyTextures.day;
-scene.fog = new THREE.FogExp2(0xebdce5, 0.007);
+scene.fog = new THREE.FogExp2(0xdce7f3, 0.0062);
 
 // --- Lighting ---
-const ambientLight = new THREE.AmbientLight(0xffe3ec, 0.45);
+const ambientLight = new THREE.AmbientLight(0xf7eef2, 0.36);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x831843, 0.45);
+// Light-blue sky + natural dark-green foliage/grass ground bounce
+const hemiLight = new THREE.HemisphereLight(0x9ad8ff, 0x2d4a2b, 0.72);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.75);
-dirLight.position.set(40, 50, -30);
+const dirLight = new THREE.DirectionalLight(0xfff8ef, 0.85);
+dirLight.position.set(55, 72, -18);
+dirLight.target.position.set(0, 0, -32); // Centered across both museum (+50..-50) and Exterior Garden (-50..-115)
+scene.add(dirLight.target);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
 dirLight.shadow.mapSize.height = 2048;
 dirLight.shadow.camera.near = 10;
-dirLight.shadow.camera.far = 120;
-dirLight.shadow.camera.left = -60;
-dirLight.shadow.camera.right = 60;
-dirLight.shadow.camera.top = 60;
-dirLight.shadow.camera.bottom = -60;
-dirLight.shadow.bias = -0.0001;
-dirLight.shadow.radius = 12.0;
+dirLight.shadow.camera.far = 220;
+dirLight.shadow.camera.left = -95;
+dirLight.shadow.camera.right = 95;
+dirLight.shadow.camera.top = 95;
+dirLight.shadow.camera.bottom = -95;
+dirLight.shadow.bias = -0.00025;
+dirLight.shadow.normalBias = 0.04;
+dirLight.shadow.radius = 4.0;
 scene.add(dirLight);
 
 // Gallery accent lights (illuminating room & corridor sculptures at Sunset & Night)
@@ -646,35 +650,235 @@ buildDoorLeaf(doorPivotL, 1);
 buildDoorLeaf(doorPivotR, -1);
 
 // --- Exterior Sculpture Garden (z = -51 to -115, x = -46 to +46) ---
-function createGardenGrassTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#739562';
-    ctx.fillRect(0, 0, 512, 512);
+// Procedural Seamless PBR Grass Maps (Albedo + Tangent Normal + Roughness) + World-Space Anti-Tiling Shader
+function createGardenGrassPBRMaps() {
+    const size = 512;
     const rng = mulberry32(909);
-    for (let i = 0; i < 3500; i++) {
-        const gx = rng() * 512;
-        const gy = rng() * 512;
-        const r = 1 + rng() * 3.5;
-        ctx.fillStyle = rng() > 0.5 ? 'rgba(138, 175, 112, 0.35)' : 'rgba(84, 116, 68, 0.3)';
-        ctx.beginPath();
-        ctx.arc(gx, gy, r, 0, Math.PI * 2);
-        ctx.fill();
+
+    // 1. Seamless Albedo Canvas + Height Field for Normal & Roughness derivation
+    const albedoCanvas = document.createElement('canvas');
+    albedoCanvas.width = size;
+    albedoCanvas.height = size;
+    const actx = albedoCanvas.getContext('2d');
+
+    const heightCanvas = document.createElement('canvas');
+    heightCanvas.width = size;
+    heightCanvas.height = size;
+    const hctx = heightCanvas.getContext('2d');
+
+    actx.fillStyle = '#6c8d57';
+    actx.fillRect(0, 0, size, size);
+    hctx.fillStyle = '#686868';
+    hctx.fillRect(0, 0, size, size);
+
+    // Wrapped soft soil & turf variation patches (drawn with 3x3 wrap for 100% seamless edges)
+    const drawWrapped = (ctx, fn, x, y, r) => {
+        for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = -1; oy <= 1; oy++) {
+                const wx = x + ox * size;
+                const wy = y + oy * size;
+                if (wx + r < 0 || wx - r > size || wy + r < 0 || wy - r > size) continue;
+                fn(ctx, wx, wy);
+            }
+        }
+    };
+
+    for (let i = 0; i < 160; i++) {
+        const px = rng() * size;
+        const py = rng() * size;
+        const pr = 14 + rng() * 34;
+        const tone = rng();
+        const aCol = tone < 0.35
+            ? 'rgba(84, 114, 66, 0.24)'
+            : (tone < 0.72 ? 'rgba(126, 162, 96, 0.22)' : 'rgba(98, 108, 72, 0.16)');
+        const hCol = tone < 0.4 ? 'rgba(72, 72, 72, 0.25)' : 'rgba(155, 155, 155, 0.22)';
+        drawWrapped(actx, (c, x, y) => {
+            c.fillStyle = aCol;
+            c.beginPath();
+            c.arc(x, y, pr, 0, Math.PI * 2);
+            c.fill();
+        }, px, py, pr);
+        drawWrapped(hctx, (c, x, y) => {
+            c.fillStyle = hCol;
+            c.beginPath();
+            c.arc(x, y, pr, 0, Math.PI * 2);
+            c.fill();
+        }, px, py, pr);
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(22, 16);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
+
+    // Crisp wrapped grass blades (give directional micro-relief in normal & roughness maps)
+    const bladeColors = [
+        'rgba(138, 174, 104, 0.52)',
+        'rgba(96, 132, 74, 0.55)',
+        'rgba(74, 104, 58, 0.52)',
+        'rgba(154, 184, 114, 0.42)',
+        'rgba(114, 128, 78, 0.38)'
+    ];
+    for (let i = 0; i < 6500; i++) {
+        const bx = rng() * size;
+        const by = rng() * size;
+        const ang = rng() * Math.PI * 2;
+        const len = 3 + rng() * 8.5;
+        const dx = Math.cos(ang) * len;
+        const dy = Math.sin(ang) * len;
+        const col = bladeColors[Math.floor(rng() * bladeColors.length)];
+        const lw = 0.8 + rng() * 1.1;
+        const hVal = Math.floor(135 + rng() * 115);
+
+        drawWrapped(actx, (c, x, y) => {
+            c.strokeStyle = col;
+            c.lineWidth = lw;
+            c.beginPath();
+            c.moveTo(x, y);
+            c.lineTo(x + dx, y + dy);
+            c.stroke();
+        }, bx, by, len + 2);
+
+        drawWrapped(hctx, (c, x, y) => {
+            c.strokeStyle = `rgb(${hVal},${hVal},${hVal})`;
+            c.lineWidth = lw;
+            c.beginPath();
+            c.moveTo(x, y);
+            c.lineTo(x + dx, y + dy);
+            c.stroke();
+        }, bx, by, len + 2);
+    }
+
+    // 2. Derive Tangent-Space Normal Map (Sobel filter) & Matte Organic Roughness Map from height field
+    const hData = hctx.getImageData(0, 0, size, size).data;
+    const normCanvas = document.createElement('canvas');
+    normCanvas.width = size;
+    normCanvas.height = size;
+    const nctx = normCanvas.getContext('2d');
+    const nImg = nctx.createImageData(size, size);
+
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = size;
+    roughCanvas.height = size;
+    const rctx = roughCanvas.getContext('2d');
+    const rImg = rctx.createImageData(size, size);
+
+    const sampleH = (x, y) => {
+        const wx = ((x % size) + size) % size;
+        const wy = ((y % size) + size) % size;
+        return hData[(wy * size + wx) * 4] / 255.0;
+    };
+
+    const strength = 2.6;
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const tl = sampleH(x - 1, y - 1);
+            const t  = sampleH(x,     y - 1);
+            const tr = sampleH(x + 1, y - 1);
+            const l  = sampleH(x - 1, y);
+            const c  = sampleH(x,     y);
+            const r  = sampleH(x + 1, y);
+            const bl = sampleH(x - 1, y + 1);
+            const b  = sampleH(x,     y + 1);
+            const br = sampleH(x + 1, y + 1);
+
+            const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
+            const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);
+            let nx = -dX * strength;
+            let ny = -dY * strength;
+            let nz = 1.0;
+            const invLen = 1.0 / Math.hypot(nx, ny, nz);
+            nx *= invLen;
+            ny *= invLen;
+            nz *= invLen;
+
+            const idx = (y * size + x) * 4;
+            nImg.data[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+            nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+            nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+            nImg.data[idx + 3] = 255;
+
+            // High matte roughness (0.82 .. 0.99) — dry tips slightly rougher, lush blades subtle matte satin
+            const roughVal = Math.round((0.83 + (1.0 - c) * 0.16) * 255);
+            rImg.data[idx]     = roughVal;
+            rImg.data[idx + 1] = roughVal;
+            rImg.data[idx + 2] = roughVal;
+            rImg.data[idx + 3] = 255;
+        }
+    }
+    nctx.putImageData(nImg, 0, 0);
+    rctx.putImageData(rImg, 0, 0);
+
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
+    const setupTex = (canvas, isColor) => {
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(20, 14);
+        tex.anisotropy = maxAniso;
+        if (isColor) tex.encoding = THREE.sRGBEncoding;
+        tex.needsUpdate = true;
+        return tex;
+    };
+
+    return {
+        map: setupTex(albedoCanvas, true),
+        normalMap: setupTex(normCanvas, false),
+        roughnessMap: setupTex(roughCanvas, false)
+    };
 }
 
+const grassMaps = createGardenGrassPBRMaps();
 const gardenGrassMat = new THREE.MeshStandardMaterial({
-    map: createGardenGrassTexture(),
-    roughness: 0.94,
+    map: grassMaps.map,
+    normalMap: grassMaps.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: grassMaps.roughnessMap,
+    roughness: 1.0,
     metalness: 0.0
 });
+
+// Dual-scale rotated UV blending + world-space organic meadow variation (eliminates distance tiling)
+gardenGrassMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGrassWorldPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrassWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+
+    shader.fragmentShader = shader.fragmentShader
+        .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vGrassWorldPos;
+            float grassHash(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+            float grassNoise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                    mix(grassHash(i + vec2(0.0, 0.0)), grassHash(i + vec2(1.0, 0.0)), u.x),
+                    mix(grassHash(i + vec2(0.0, 1.0)), grassHash(i + vec2(1.0, 1.0)), u.x),
+                    u.y
+                );
+            }`
+        )
+        .replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            #ifdef USE_MAP
+                // Secondary rotated macro sample to break up tiling repetition
+                vec2 macroUv = vec2(
+                    vGrassWorldPos.x * 0.052 - vGrassWorldPos.z * 0.038,
+                    vGrassWorldPos.x * 0.038 + vGrassWorldPos.z * 0.052
+                );
+                vec4 macroTex = mapTexelToLinear(texture2D(map, macroUv));
+                float n1 = grassNoise(vGrassWorldPos.xz * 0.055);
+                float n2 = grassNoise(vGrassWorldPos.xz * 0.16 + vec2(17.3, 9.1));
+                float patchMix = clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0);
+                diffuseColor.rgb = mix(diffuseColor.rgb, macroTex.rgb, 0.38);
+                vec3 warmMeadow = vec3(1.08, 1.06, 0.90);
+                vec3 coolShade  = vec3(0.86, 0.94, 0.86);
+                diffuseColor.rgb *= mix(coolShade, warmMeadow, patchMix);
+            #endif`
+        );
+};
+
 const gardenGround = new THREE.Mesh(new THREE.BoxGeometry(96, 1, 66), gardenGrassMat);
 gardenGround.position.set(0, -0.5, -83);
 gardenGround.receiveShadow = true;
@@ -873,6 +1077,31 @@ function parseGardenTreeObj(objText) {
     } else {
         geo.computeVertexNormals();
     }
+
+    // Soften canopy normals radially outward (AAA foliage technique) so leaf cards catch volumetric light instead of dark flat facets
+    const posAttr = geo.attributes.position;
+    const normAttr = geo.attributes.normal;
+    const crownCenterY = 4.55;
+    for (let i = 0; i < posAttr.count; i++) {
+        const py = posAttr.getY(i);
+        if (py > 1.8) {
+            const px = posAttr.getX(i);
+            const pz = posAttr.getZ(i);
+            let rx = px;
+            let ry = (py - crownCenterY) * 0.85 + 0.55;
+            let rz = pz;
+            const rLen = Math.hypot(rx, ry, rz) || 1;
+            rx /= rLen; ry /= rLen; rz /= rLen;
+
+            const blend = Math.min(0.72, (py - 1.8) / 2.2 * 0.72);
+            let nx = normAttr.getX(i) * (1 - blend) + rx * blend;
+            let ny = normAttr.getY(i) * (1 - blend) + ry * blend;
+            let nz = normAttr.getZ(i) * (1 - blend) + rz * blend;
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            normAttr.setXYZ(i, nx / nLen, ny / nLen, nz / nLen);
+        }
+    }
+    normAttr.needsUpdate = true;
     geo.computeBoundingBox();
     return geo;
 }
@@ -883,24 +1112,49 @@ function parseGardenTreeObj(objText) {
     treeColorTex.encoding = THREE.sRGBEncoding;
     const treeAlphaTex = texLoader.load('models/trees/violet_a.jpg');
 
+    // Subtle foliage translucency (sun back-scatter) so blossoms & leaves stay airy and luminous
+    const applyFoliageTranslucency = (mat) => {
+        mat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <lights_fragment_end>',
+                `#include <lights_fragment_end>
+                // Subtle sunlit foliage wrap-fill so shaded canopy interior never crushes to black
+                reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.16;`
+            );
+        };
+    };
+
     const treeMatBlossom = new THREE.MeshStandardMaterial({
         map: treeColorTex,
         alphaMap: treeAlphaTex,
         alphaTest: 0.42,
         side: THREE.DoubleSide,
         color: 0xffffff,
-        roughness: 0.85,
-        metalness: 0.02
+        emissive: new THREE.Color(0x281e30),
+        emissiveIntensity: 0.36,
+        roughness: 0.82,
+        metalness: 0.0
     });
+    applyFoliageTranslucency(treeMatBlossom);
 
     const treeMatGrove = new THREE.MeshStandardMaterial({
         map: treeColorTex,
         alphaMap: treeAlphaTex,
         alphaTest: 0.42,
         side: THREE.DoubleSide,
-        color: 0xe6efe0,
-        roughness: 0.88,
-        metalness: 0.02
+        color: 0xe6f2e0,
+        emissive: new THREE.Color(0x1b2e1c),
+        emissiveIntensity: 0.36,
+        roughness: 0.84,
+        metalness: 0.0
+    });
+    applyFoliageTranslucency(treeMatGrove);
+
+    // Alpha-tested custom depth material so trees cast dappled real branch/blossom shadows onto the grass
+    const treeDepthMat = new THREE.MeshDepthMaterial({
+        depthPacking: THREE.RGBADepthPacking,
+        alphaMap: treeAlphaTex,
+        alphaTest: 0.42
     });
 
     fetch('models/trees/violet_tree-obj.obj')
@@ -916,15 +1170,16 @@ function parseGardenTreeObj(objText) {
                 mesh.rotation.y = idx * 2.39996;
                 mesh.scale.setScalar(ts);
                 mesh.castShadow = true;
-                mesh.receiveShadow = true;
+                mesh.receiveShadow = false; // Avoid dark self-shadowing across double-sided leaf cards
+                mesh.customDepthMaterial = treeDepthMat;
                 scene.add(mesh);
             });
         })
         .catch((err) => {
             console.warn('No se pudo cargar violet_tree-obj.obj, usando árboles estilizados de respaldo:', err);
             const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.9 });
-            const foliageGreenMat = new THREE.MeshStandardMaterial({ color: 0x7a9a65, roughness: 0.85 });
-            const foliageBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf49bb4, roughness: 0.78 });
+            const foliageGreenMat = new THREE.MeshStandardMaterial({ color: 0x7a9a65, emissive: 0x1b2e1c, emissiveIntensity: 0.25, roughness: 0.85 });
+            const foliageBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf49bb4, emissive: 0x2a1822, emissiveIntensity: 0.25, roughness: 0.78 });
             gardenTreeLayout.forEach(([tx, tz, ts, isBlossom]) => {
                 const g = new THREE.Group();
                 const trunkH = 3.2 * ts;
@@ -940,6 +1195,156 @@ function parseGardenTreeObj(objText) {
                 scene.add(g);
             });
         });
+})();
+
+// --- 3D Instanced Grass Tufts (Single Draw Call + GPU Wind Sway) ---
+const grassWindUniform = { value: 0 };
+(function createInstancedGardenGrassTufts() {
+    // Lightweight 3-crossed tapered blade tuft (6 triangles total) with root-to-tip vertex color gradient
+    const positions = [];
+    const normals = [];
+    const colors = [];
+    const uvs = [];
+    const bladeAngles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+    const baseCol = new THREE.Color(0x3a542f);
+    const tipCol = new THREE.Color(0x98bc76);
+
+    bladeAngles.forEach((ang, bi) => {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const w = 0.095;
+        const h = 0.34 + (bi % 2) * 0.08;
+        const lean = 0.05;
+        // 2 triangles forming a tapered curved grass blade
+        const p0 = [-ca * w, 0, -sa * w];
+        const p1 = [ca * w, 0, sa * w];
+        const p2 = [ca * w * 0.45 + sa * lean * 0.4, h * 0.52, sa * w * 0.45 - ca * lean * 0.4];
+        const p3 = [-ca * w * 0.45 + sa * lean * 0.4, h * 0.52, -sa * w * 0.45 - ca * lean * 0.4];
+        const pTip = [sa * lean, h, -ca * lean];
+
+        const pushV = (p, t) => {
+            positions.push(p[0], p[1], p[2]);
+            // Upward-biased normal for smooth sunlit lawn integration
+            normals.push(sa * 0.25, 0.95, -ca * 0.25);
+            const c = baseCol.clone().lerp(tipCol, t);
+            colors.push(c.r, c.g, c.b);
+            uvs.push(0.5, t);
+        };
+        // Lower quad (2 tris)
+        pushV(p0, 0); pushV(p1, 0); pushV(p2, 0.55);
+        pushV(p0, 0); pushV(p2, 0.55); pushV(p3, 0.55);
+        // Tapered upper tip (1 tri)
+        pushV(p3, 0.55); pushV(p2, 0.55); pushV(pTip, 1.0);
+    });
+
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    tuftGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    tuftGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    tuftGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+
+    const tuftMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        roughness: 0.88,
+        metalness: 0.0,
+        emissive: new THREE.Color(0x162414),
+        emissiveIntensity: 0.2
+    });
+    tuftMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWindTime = grassWindUniform;
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+            .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                #ifdef USE_INSTANCING
+                    float tipH = clamp(position.y / 0.42, 0.0, 1.0);
+                    float bend = tipH * tipH;
+                    float phase = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.28;
+                    transformed.x += sin(uWindTime * 1.85 + phase) * 0.055 * bend;
+                    transformed.z += cos(uWindTime * 1.45 + phase * 1.2) * 0.035 * bend;
+                #endif`
+            );
+    };
+
+    // Collect valid organic tuft placements (around trees, pond edges, perimeter hedges, and meadow scatter)
+    const rng = mulberry32(4117);
+    const placements = [];
+    const isBlockedByGardenPath = (x, z) => {
+        if (x < -44.2 || x > 44.2 || z > -51.8 || z < -113.5) return true;
+        if (Math.abs(x) < 7.8 && z > -59.6) return true; // Entry terrace
+        if (Math.abs(x) < 3.1 && z > -106.0) return true; // Stepping pavers + bridge
+        if (Math.abs(x) < 11.7 && z < -76.2 && z > -91.8) return true; // Pond interior
+        if (Math.abs(x) < 5.2 && z < -105.0 && z > -108.0) return true; // Far arch piers
+        return false;
+    };
+
+    // 1. Lush clusters around each of the 18 trees
+    gardenTreeLayout.forEach(([tx, tz, ts]) => {
+        const clusterCount = 24;
+        for (let i = 0; i < clusterCount; i++) {
+            const a = rng() * Math.PI * 2;
+            const r = (0.75 + Math.pow(rng(), 0.75) * 3.8) * ts;
+            const gx = tx + Math.cos(a) * r;
+            const gz = tz + Math.sin(a) * r;
+            if (!isBlockedByGardenPath(gx, gz)) {
+                placements.push([gx, gz, 0.75 + rng() * 0.75, rng() * Math.PI * 2]);
+            }
+        }
+    });
+
+    // 2. Soft tufts framing the reflecting pond curb
+    for (let i = 0; i < 140; i++) {
+        const side = i % 4;
+        let gx, gz;
+        if (side === 0) { gx = -12.6 + rng() * 25.2; gz = -76.3 + rng() * 1.6; }
+        else if (side === 1) { gx = -12.6 + rng() * 25.2; gz = -92.9 + rng() * 1.6; }
+        else if (side === 2) { gx = -12.9 + rng() * 1.6; gz = -91.5 + rng() * 15.0; }
+        else { gx = 11.3 + rng() * 1.6; gz = -91.5 + rng() * 15.0; }
+        if (!isBlockedByGardenPath(gx, gz)) {
+            placements.push([gx, gz, 0.7 + rng() * 0.65, rng() * Math.PI * 2]);
+        }
+    }
+
+    // 3. Perimeter hedge borders & natural meadow scatter
+    for (let i = 0; i < 240; i++) {
+        const edge = i % 3;
+        let gx, gz;
+        if (edge === 0) { gx = -44 + rng() * 88; gz = -113.4 + rng() * 2.6; }
+        else if (edge === 1) { gx = -44.1 + rng() * 2.6; gz = -113 + rng() * 60; }
+        else { gx = 41.5 + rng() * 2.6; gz = -113 + rng() * 60; }
+        if (!isBlockedByGardenPath(gx, gz)) {
+            placements.push([gx, gz, 0.85 + rng() * 0.85, rng() * Math.PI * 2]);
+        }
+    }
+    for (let i = 0; i < 360; i++) {
+        const gx = -42 + rng() * 84;
+        const gz = -111 + rng() * 58;
+        if (!isBlockedByGardenPath(gx, gz)) {
+            placements.push([gx, gz, 0.65 + rng() * 0.7, rng() * Math.PI * 2]);
+        }
+    }
+
+    const instMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, placements.length);
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    for (let i = 0; i < placements.length; i++) {
+        const [gx, gz, sc, ry] = placements[i];
+        dummy.position.set(gx, 0, gz);
+        dummy.rotation.set(0, ry, 0);
+        dummy.scale.set(sc, sc * (0.85 + (i % 5) * 0.08), sc);
+        dummy.updateMatrix();
+        instMesh.setMatrixAt(i, dummy.matrix);
+        // Subtle per-instance color variation (warm sunlit olive <-> fresh meadow green)
+        const v = (i * 0.6180339) % 1;
+        tint.setHSL(0.24 + (v - 0.5) * 0.055, 0.34 + v * 0.14, 0.78 + v * 0.2);
+        instMesh.setColorAt(i, tint);
+    }
+    instMesh.instanceMatrix.needsUpdate = true;
+    if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
+    instMesh.receiveShadow = true;
+    instMesh.castShadow = false; // Zero shadow-pass cost for 1000+ grass tufts = locked 60 FPS
+    scene.add(instMesh);
 })();
 
 // Low minimalist architectural garden perimeter hedge walls (keeping the open sky horizon)
@@ -3973,6 +4378,7 @@ function animate() {
     requestAnimationFrame(animate);
     const delta = Math.min(clock.getDelta(), 0.05);
     const time = clock.getElapsedTime();
+    grassWindUniform.value = time;
     frameCounter++;
 
     // Layer 1: Fine white falling dust motes (Museum + Exterior Garden)
