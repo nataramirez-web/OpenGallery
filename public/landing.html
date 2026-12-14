@@ -22,7 +22,7 @@
                 <a href="#controles">Controles</a>
                 <a href="#tecnologia">Tecnología</a>
             </nav>
-            <a href="index.html?v=20261214v" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
+            <a href="index.html?v=20261214w" id="nav-enter-btn" class="btn btn-primary">Entrar al Museo 3D →</a>
         </div>
     </header>
 
@@ -233,7 +233,7 @@
                     </div>
 
                     <div class="inspector-cta-stack">
-                        <a href="index.html?v=20261214v" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
+                        <a href="index.html?v=20261214w" id="ins-enter-link" class="btn btn-primary btn-full">ENTRAR AQUÍ EN 3D →</a>
                         <div class="inspector-nav-row">
                             <button id="btn-prev-spot" class="btn btn-outline btn-sm">← ANTERIOR</button>
                             <button id="btn-next-spot" class="btn btn-outline btn-sm">SIGUIENTE →</button>
@@ -377,7 +377,7 @@
             <div class="eyebrow">Open Gallery · Museo 3D</div>
             <h2>Recorre, crea y contempla</h2>
             <p>Elige un punto en el mapa superior o entra directamente por el Atrio Central.</p>
-            <a href="index.html?v=20261214v" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
+            <a href="index.html?v=20261214w" id="footer-enter-btn" class="btn btn-primary">Entrar a Open Gallery →</a>
         </section>
     </main>
 
@@ -474,7 +474,7 @@
             {
                 id: 'jardin', code: '09 · JARDÍN EXTERIOR', tag: 'EXTERIOR',
                 title: 'JARDÍN DE CONTEMPLACIÓN',
-                desc: 'Espacio al aire libre al final del recorrido: pradera verde, pasarela de piedra blanca, estanque espejo con puente flotante, 18 árboles, arco minimalista y 6 bancas.',
+                desc: 'Espacio al aire libre al final del recorrido: pradera verde con escultura monumental de cabeza semienterrada, estanque espejo interactivo, puente flotante, 18 árboles, arco minimalista y 6 bancas.',
                 location: 'Exterior Norte (0, -70)', action: 'Sentarse · Colocar .OBJ · Foto',
                 category: ['all', 'garden', 'bench'], svgX: 280, svgY: 135, worldX: 0, worldZ: -70,
                 artSvg: '<svg viewBox="0 0 180 70"><rect x="30" y="42" width="120" height="14" rx="2" fill="rgba(14,165,233,0.35)"/><circle cx="54" cy="26" r="12" fill="#7a9a65"/><circle cx="126" cy="24" r="11" fill="#f49bb4"/><rect x="82" y="38" width="16" height="22" fill="currentColor" opacity="0.2"/></svg>'
@@ -543,7 +543,7 @@
 
         function buildEnterUrl(spot) {
             const params = new URLSearchParams();
-            params.set('v', '20261214v');
+            params.set('v', '20261214w');
             params.set('x', spot.worldX);
             params.set('z', spot.worldZ);
             if (activeAtmo !== 'day') params.set('atmo', activeAtmo);
@@ -633,7 +633,7 @@
                 activeAtmo = btn.dataset.atmo;
                 document.body.setAttribute('data-atmo', activeAtmo);
                 document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
-                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214v' : `index.html?v=20261214v&atmo=${activeAtmo}`;
+                const baseHref = activeAtmo === 'day' ? 'index.html?v=20261214w' : `index.html?v=20261214w&atmo=${activeAtmo}`;
                 document.getElementById('nav-enter-btn').href = baseHref;
                 document.getElementById('footer-enter-btn').href = baseHref;
                 document.getElementById('ins-enter-link').href = buildEnterUrl(MAP_SPOTS[activeSpotIdx]);

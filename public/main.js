@@ -582,30 +582,121 @@ const doorHandleMat = new THREE.MeshStandardMaterial({ color: 0x4b4e57, roughnes
     scene.add(m);
 });
 
-// Clean museum threshold sign above grand door
+// Minimalist architectural frieze above grand door: NO letters, ONLY the 5 sculptural composing symbols
 function createPortalSignTexture() {
     const canvas = document.createElement('canvas');
-    canvas.width = 768; canvas.height = 128;
+    canvas.width = 1024; canvas.height = 160;
     const ctx = canvas.getContext('2d');
+
     ctx.fillStyle = '#5e626c';
-    ctx.fillRect(0, 0, 768, 128);
+    ctx.fillRect(0, 0, 1024, 160);
     ctx.fillStyle = '#e62e5c';
-    ctx.fillRect(0, 118, 768, 10);
+    ctx.fillRect(0, 150, 1024, 10);
+
+    const cy = 76;
+    const xs = [172, 342, 512, 682, 852];
+
+    ctx.strokeStyle = '#ffffff';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '500 42px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('JARDÍN EXTERIOR  ·  SALIDA DEL RECORRIDO', 384, 62);
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Subtle dot dividers between the 5 symbols
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    for (let i = 0; i < xs.length - 1; i++) {
+        ctx.beginPath();
+        ctx.arc((xs[i] + xs[i + 1]) * 0.5, cy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+
+    // 1. FLOR (5 radial petals + center dot)
+    {
+        const x = xs[0];
+        const petalDist = 19;
+        for (let k = 0; k < 5; k++) {
+            const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+            ctx.beginPath();
+            ctx.arc(x + Math.cos(a) * petalDist, cy + Math.sin(a) * petalDist, 12.5, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(x, cy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 2. HOJA (minimalist sculpted leaf + central vein)
+    {
+        const x = xs[1];
+        ctx.beginPath();
+        ctx.moveTo(x - 26, cy + 26);
+        ctx.bezierCurveTo(x - 28, cy - 8, x - 4, cy - 28, x + 28, cy - 28);
+        ctx.bezierCurveTo(x + 28, cy + 4, x + 8, cy + 28, x - 26, cy + 26);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 26, cy + 26);
+        ctx.lineTo(x + 14, cy - 14);
+        ctx.stroke();
+    }
+
+    // 3. ESFERA (pure circle + equatorial ring)
+    {
+        const x = xs[2];
+        ctx.beginPath();
+        ctx.arc(x, cy, 29, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x, cy, 29, 11, -0.18, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // 4. CORAZÓN (clean contemporary heart)
+    {
+        const x = xs[3];
+        ctx.beginPath();
+        ctx.moveTo(x, cy + 28);
+        ctx.bezierCurveTo(x - 36, cy + 6, x - 36, cy - 26, x - 16, cy - 26);
+        ctx.bezierCurveTo(x - 5, cy - 26, x, cy - 16, x, cy - 11);
+        ctx.bezierCurveTo(x, cy - 16, x + 5, cy - 26, x + 16, cy - 26);
+        ctx.bezierCurveTo(x + 36, cy - 26, x + 36, cy + 6, x, cy + 28);
+        ctx.closePath();
+        ctx.stroke();
+    }
+
+    // 5. ESTRELLA (crisp 5-pointed star)
+    {
+        const x = xs[4];
+        const outerR = 31;
+        const innerR = 13.5;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+            const a = -Math.PI / 2 + (k * Math.PI) / 5;
+            const r = k % 2 === 0 ? outerR : innerR;
+            const px = x + Math.cos(a) * r;
+            const py = cy + Math.sin(a) * r;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+    }
+
     const tex = new THREE.CanvasTexture(canvas);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
 }
-const portalSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.8, 1.1),
-    new THREE.MeshBasicMaterial({ map: createPortalSignTexture(), toneMapped: false })
-);
+const portalSignTex = createPortalSignTexture();
+const portalSignMat = new THREE.MeshBasicMaterial({ map: portalSignTex, toneMapped: false });
+const portalSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.1), portalSignMat);
 portalSign.position.set(0, 10.75, -48.95);
 scene.add(portalSign);
+
+const portalSignOut = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.1), portalSignMat);
+portalSignOut.position.set(0, 10.75, -51.05);
+portalSignOut.rotation.y = Math.PI;
+scene.add(portalSignOut);
 
 // Hinged Double Doors (swinging smoothly outward into the garden)
 const doorPivotL = new THREE.Group();
@@ -4520,7 +4611,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v21_${++partSeq}`;
+        const id = `museo_v22_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4710,6 +4801,11 @@ function initPreplacedArt() {
         }
         part(cx - 0.38, cy, cz + 0.25, 'sphere', '#111111', 4.15);
         part(cx + 0.58, cy + 0.24, cz - 0.42, 'flower', 'gradient', 5.4, 0, 0, PI / 8);
+    }
+
+    // 9. CABEZA ENTERRADA — Jardín Exterior (-25.5, -84) [Colossal half-buried Land Art head emerging from the meadow]
+    {
+        part(-25.5, 1.05, -84, BUILTIN_HEAD_ID, '#ffffff', 7.8, -0.46, 0.68, -0.34);
     }
 
     window.isGameInitialized = wasInitialized;
