@@ -3,7 +3,10 @@ const app = express();
 const http = require('http');
 const server = http.createServer(app);
 const { Server } = require("socket.io");
-const io = new Server(server, { maxHttpBufferSize: 10e6 });
+const io = new Server(server, {
+    maxHttpBufferSize: 10e6,
+    cors: { origin: "*", methods: ["GET", "POST"] }
+});
 const fs = require('fs');
 const path = require('path');
 
@@ -66,10 +69,28 @@ io.on('connection', (socket) => {
     });
 
     socket.on('save_preset', (presetData) => {
+        if (!Array.isArray(presetData)) return;
         presets = [presetData]; // Keep only the latest state
-        fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets));
+        try {
+            fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets));
+        } catch (e) {
+            console.error('Error guardando presets.json:', e);
+        }
         liveObjects = []; // Clear live objects once saved as a preset
         io.emit('preset_saved', presetData); // Notificar a todos
+    });
+
+    socket.on('reset_space', (presetData) => {
+        if (!Array.isArray(presetData)) return;
+        presets = [presetData];
+        try {
+            fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets));
+        } catch (e) {
+            console.error('Error guardando presets.json:', e);
+        }
+        liveObjects = [];
+        io.emit('preset_saved', presetData);
+        socket.broadcast.emit('space_reset', presetData);
     });
 
     socket.on('add_object', (objData) => {
@@ -80,15 +101,45 @@ io.on('connection', (socket) => {
     });
 
     socket.on('edit_object', (objData) => {
-        const index = liveObjects.findIndex(obj => obj.id === objData.id);
-        if (index !== -1) {
-            liveObjects[index] = objData;
+        if (!objData || !objData.id) return;
+        let updated = false;
+        const liveIdx = liveObjects.findIndex(obj => obj.id === objData.id);
+        if (liveIdx !== -1) {
+            liveObjects[liveIdx] = objData;
+            updated = true;
+        }
+        if (presets.length > 0 && Array.isArray(presets[0])) {
+            const pIdx = presets[0].findIndex(obj => obj && obj.id === objData.id);
+            if (pIdx !== -1) {
+                presets[0][pIdx] = objData;
+                updated = true;
+                try {
+                    fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets));
+                } catch (e) {
+                    console.error('Error actualizando presets.json:', e);
+                }
+            }
+        }
+        if (!updated) {
+            liveObjects.push(objData);
         }
         socket.broadcast.emit('object_edited', objData);
     });
 
     socket.on('remove_object', (objId) => {
+        if (!objId) return;
         liveObjects = liveObjects.filter(obj => obj.id !== objId);
+        if (presets.length > 0 && Array.isArray(presets[0])) {
+            const prevLen = presets[0].length;
+            presets[0] = presets[0].filter(obj => obj && obj.id !== objId);
+            if (presets[0].length !== prevLen) {
+                try {
+                    fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets));
+                } catch (e) {
+                    console.error('Error actualizando presets.json:', e);
+                }
+            }
+        }
         socket.broadcast.emit('object_removed', objId);
     });
 

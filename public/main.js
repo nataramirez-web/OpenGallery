@@ -3389,7 +3389,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
     [...placedObjects].forEach(obj => removeShape(obj, true));
     initPreplacedArt();
     if (window.socket) {
-        window.socket.emit('save_preset', placedObjects.map(serializeMesh));
+        window.socket.emit('reset_space', placedObjects.map(serializeMesh));
     }
     showSaveStatus("GALERÍA RESTAURADA");
     showToast("ESCULTURAS RESTAURADAS");
@@ -4304,7 +4304,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v11_${++partSeq}`;
+        const id = `museo_v12_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4336,34 +4336,26 @@ function initPreplacedArt() {
 
     const PI = Math.PI;
 
-    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [High-contrast bold wave over water]
+    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [Clean cantilevered fluid wave over water with bold scale contrast]
     {
         const cx = 22.5, cz = 22.5;
-        const count = 11;
-        const wavePalette = ['#111111', '#ff3366', '#88aa55', '#cc0033'];
-        const waveShapes = ['sphere', 'flower', 'sphere', 'star'];
-        let prevPt = null;
-        for (let i = 0; i < count; i++) {
-            const t = i / (count - 1);
-            const x = cx + (t - 0.5) * 6.4;
-            const y = 3.4 + Math.sin(t * PI * 2) * 1.65;
-            const z = cz + Math.cos(t * PI * 2) * 0.95;
-            const bell = Math.pow(Math.sin(t * PI), 1.65);
-            const sc = 0.55 + bell * 3.8;
-            const col = i === 5 ? 'gradient' : wavePalette[i % wavePalette.length];
-            const shp = i === 5 ? 'sphere' : waveShapes[i % waveShapes.length];
-            part(x, y, z, shp, col, sc, t * 0.6, t * PI, 0.25);
-            if (prevPt && i % 2 === 1) bond(prevPt, [x, y, z], '#111111');
-            prevPt = [x, y, z];
-        }
-        for (let i = 0; i < 8; i++) {
-            const t = i / 7;
-            const x = cx + (t - 0.5) * 5.6;
-            const y = 2.45 - Math.sin(t * PI * 2) * 1.15;
-            const z = cz - Math.cos(t * PI * 2) * 0.95;
-            const col = i % 3 === 0 ? '#cc0033' : (i % 3 === 1 ? '#111111' : '#88aa55');
-            part(x, y, z, i % 2 === 0 ? 'heart' : 'sphere', col, 0.42 + Math.pow(Math.sin(t * PI), 1.8) * 1.15, 0, t * PI, 0);
-        }
+        // Sweeping sculptural wave crest: monumental obsidian knot surging into luminous gradient orb, tapering to floating micro-pearls
+        part(cx - 2.6, 2.35, cz + 0.75, 'leaf', '#111111', 4.6, 0.45, 0.55, -0.2);
+        part(cx - 0.55, 4.35, cz - 0.15, 'sphere', 'gradient', 4.25);
+        part(cx + 1.55, 5.15, cz - 0.85, 'flower', '#ff3366', 3.15, 0.3, -0.5, 0.25);
+        part(cx + 2.75, 3.65, cz + 0.15, 'star', '#cc0033', 2.45, 0.25, 0.6, 0.15);
+        part(cx + 1.35, 2.45, cz + 1.05, 'sphere', '#88aa55', 1.65);
+
+        // Two sleek structural arcs tying the wave crest
+        bond([cx - 2.2, 2.75, cz + 0.55], [cx - 0.65, 4.15, cz - 0.1], '#111111');
+        bond([cx + 1.5, 4.95, cz - 0.75], [cx + 2.65, 3.75, cz + 0.1], '#111111');
+
+        // Delicate floating droplets skimming just above the pool surface
+        part(cx - 3.35, 1.55, cz + 1.25, 'sphere', '#ff3366', 0.62);
+        part(cx - 1.55, 1.65, cz - 0.95, 'sphere', '#88aa55', 0.48);
+        part(cx + 0.25, 2.05, cz + 1.45, 'sphere', '#ffffff', 0.36);
+        part(cx + 3.45, 2.15, cz + 0.65, 'sphere', '#111111', 0.54);
+        part(cx + 2.35, 5.95, cz - 1.15, 'sphere', '#ffffff', 0.34);
     }
 
     // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Monumental obsidian knot + luminous gradient core]
@@ -4386,27 +4378,24 @@ function initPreplacedArt() {
         bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#cc0033');
     }
 
-    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Dynamic 10-rung bold sculpture helix]
+    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Minimalist 5-level kinetic spiral with extreme scale contrast & breathing room]
     {
         const cx = -22.5, cz = 7.5;
-        const rungs = 10;
-        const colA = ['#ff3366', '#88aa55', '#cc0033', '#111111'];
-        const colB = ['gradient', '#cc0033', '#ff3366', '#88aa55'];
-        for (let i = 0; i < rungs; i++) {
-            const t = i / (rungs - 1);
-            const y = 1.55 + t * 6.35;
-            const angle = i * (PI / 4.5);
-            const r = 1.65 - t * 0.92;
+        const levels = [
+            // [y, angle, radius, shapeA, colA, scaleA, shapeB, colB, scaleB, barCol]
+            [1.95, 0.0, 1.75, 'sphere', '#111111', 3.45, 'sphere', '#ff3366', 0.48, '#111111'],
+            [3.45, PI * 0.42, 1.65, 'flower', 'gradient', 3.75, 'sphere', '#ffffff', 0.42, '#111111'],
+            [4.95, PI * 0.84, 1.5, 'sphere', '#88aa55', 2.35, 'star', '#cc0033', 1.35, '#cc0033'],
+            [6.45, PI * 1.26, 1.25, 'heart', '#ff3366', 2.65, 'sphere', '#111111', 0.44, '#111111'],
+            [7.85, PI * 1.68, 0.95, 'star', '#111111', 2.1, 'sphere', '#88aa55', 0.52, '#111111']
+        ];
+        levels.forEach(([y, angle, r, shpA, colA, scA, shpB, colB, scB, barCol]) => {
             const pA = [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r];
             const pB = [cx - Math.cos(angle) * r, y, cz - Math.sin(angle) * r];
-            bond(pA, pB, i % 3 === 0 ? '#cc0033' : '#111111');
-            const nodeScale = 2.05 - t * 1.4;
-            const shpA = i % 3 === 0 ? 'star' : 'sphere';
-            const shpB = i % 3 === 1 ? 'heart' : 'flower';
-            part(pA[0], pA[1], pA[2], shpA, colA[i % colA.length], nodeScale, 0.25, angle, 0);
-            part(pB[0], pB[1], pB[2], shpB, colB[i % colB.length], nodeScale * 1.1, 0, -angle + PI / 2, 0.2);
-        }
-        part(cx, 8.55, cz, 'star', 'gradient', 2.2, 0, PI / 4, 0);
+            bond(pA, pB, barCol);
+            part(pA[0], pA[1], pA[2], shpA, colA, scA, 0.22, angle, 0.12);
+            part(pB[0], pB[1], pB[2], shpB, colB, scB, 0, -angle + PI / 2, 0);
+        });
     }
 
     // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Opposing sculptural arcs in rich contrast]
