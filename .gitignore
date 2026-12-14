@@ -7,6 +7,9 @@ frames.json
 models.json
 users.json
 
+# Paquetes fuente pesados de modelos 3D (.max, .rar, .fbx sin optimizar)
+obj/
+
 # Logs
 logs/
 *.log

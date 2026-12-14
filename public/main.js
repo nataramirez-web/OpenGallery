@@ -30,8 +30,6 @@ const COLOR_OPTIONS = [
     { value: '#ffffff', name: 'BLANCO' },
     { value: '#ff3366', name: 'ROSA' },
     { value: '#cc0033', name: 'CARMESÍ' },
-    { value: '#10b981', name: 'ESMERALDA' },
-    { value: '#84cc16', name: 'LIMA' },
     { value: '#88aa55', name: 'OLIVA' },
     { value: '#111111', name: 'NEGRO' },
     { value: 'gradient', name: 'DEGRADADO' }
@@ -758,50 +756,7 @@ const gardenArchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughnes
     if (ah > 2) collidableBoxes.push(new THREE.Box3().setFromObject(beam));
 });
 
-// Stylized Minimalist Trees & Botanical Groves (olive sage + cherry-blossom pink accents)
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.9 });
-const foliageGreenMat = new THREE.MeshStandardMaterial({ color: 0x7a9a65, roughness: 0.85 });
-const foliageLightMat = new THREE.MeshStandardMaterial({ color: 0x9ab882, roughness: 0.85 });
-const foliageBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf49bb4, roughness: 0.78 });
-
-function createGardenTree(x, z, scale = 1.0, isBlossom = false) {
-    const g = new THREE.Group();
-    const trunkH = 3.2 * scale;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, trunkH, 10), trunkMat);
-    trunk.position.y = trunkH / 2;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    g.add(trunk);
-
-    const canopyMat = isBlossom ? foliageBlossomMat : (scale > 1.05 ? foliageGreenMat : foliageLightMat);
-    const mainCrown = new THREE.Mesh(new THREE.SphereGeometry(1.75 * scale, 20, 16), canopyMat);
-    mainCrown.position.set(0, trunkH + 1.15 * scale, 0);
-    mainCrown.scale.set(1.15, 0.88, 1.15);
-    mainCrown.castShadow = true;
-    mainCrown.receiveShadow = true;
-    g.add(mainCrown);
-
-    const subA = new THREE.Mesh(new THREE.SphereGeometry(1.25 * scale, 18, 14), canopyMat);
-    subA.position.set(1.05 * scale, trunkH + 0.65 * scale, 0.55 * scale);
-    subA.castShadow = true;
-    g.add(subA);
-
-    const subB = new THREE.Mesh(new THREE.SphereGeometry(1.15 * scale, 18, 14), canopyMat);
-    subB.position.set(-0.95 * scale, trunkH + 0.85 * scale, -0.5 * scale);
-    subB.castShadow = true;
-    g.add(subB);
-
-    g.position.set(x, 0, z);
-    scene.add(g);
-
-    // Collidable trunk only so visitors can walk gently under the foliage canopy
-    const trunkBox = new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(x, trunkH / 2, z),
-        new THREE.Vector3(0.65 * scale, trunkH, 0.65 * scale)
-    );
-    collidableBoxes.push(trunkBox);
-}
-
+// Exterior Garden Trees — Real 3D .OBJ Wisteria Trees (from obj/violet-tree-obj) preserving exact garden layout
 const gardenTreeLayout = [
     [-16, -58, 1.15, false], [16, -58, 1.1, true],
     [-28, -62, 1.25, false], [28, -62, 1.2, false],
@@ -813,7 +768,179 @@ const gardenTreeLayout = [
     [-30, -109, 1.25, true], [30, -109, 1.25, false],
     [-40, -84, 1.1, false], [40, -84, 1.15, true]
 ];
-gardenTreeLayout.forEach(([tx, tz, ts, bl]) => createGardenTree(tx, tz, ts, bl));
+
+// Collidable trunks registered immediately so physics stay 100% deterministic while the OBJ loads
+gardenTreeLayout.forEach(([tx, tz, ts]) => {
+    const trunkH = 3.4 * ts;
+    const trunkBox = new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(tx, trunkH / 2, tz),
+        new THREE.Vector3(0.7 * ts, trunkH, 0.7 * ts)
+    );
+    collidableBoxes.push(trunkBox);
+});
+
+function parseGardenTreeObj(objText) {
+    const verts = [];
+    const uvs = [];
+    const norms = [];
+    const outPos = [];
+    const outNorm = [];
+    const outUv = [];
+    let hasAllNormals = true;
+
+    const lines = objText.split(/\r?\n/);
+    for (let li = 0; li < lines.length; li++) {
+        const line = lines[li].trim();
+        if (!line || line[0] === '#') continue;
+        const parts = line.split(/\s+/);
+        const tag = parts[0];
+        if (tag === 'v' && parts.length >= 4) {
+            verts.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+        } else if (tag === 'vt' && parts.length >= 3) {
+            uvs.push(parseFloat(parts[1]), parseFloat(parts[2]));
+        } else if (tag === 'vn' && parts.length >= 4) {
+            norms.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+        } else if (tag === 'f' && parts.length >= 4) {
+            const vCount = verts.length / 3;
+            const uvCount = uvs.length / 2;
+            const nCount = norms.length / 3;
+            const faceVerts = [];
+            for (let i = 1; i < parts.length; i++) {
+                const segs = parts[i].split('/');
+                let vi = parseInt(segs[0], 10);
+                if (!isFinite(vi)) continue;
+                vi = vi < 0 ? vCount + vi : vi - 1;
+                let ti = segs[1] ? parseInt(segs[1], 10) : -1;
+                if (segs[1] && isFinite(ti)) ti = ti < 0 ? uvCount + ti : ti - 1;
+                else ti = -1;
+                let ni = segs[2] ? parseInt(segs[2], 10) : -1;
+                if (segs[2] && isFinite(ni)) ni = ni < 0 ? nCount + ni : ni - 1;
+                else ni = -1;
+                faceVerts.push([vi, ti, ni]);
+            }
+            for (let k = 1; k < faceVerts.length - 1; k++) {
+                const tri = [faceVerts[0], faceVerts[k], faceVerts[k + 1]];
+                for (let t = 0; t < 3; t++) {
+                    const [vi, ti, ni] = tri[t];
+                    outPos.push(verts[vi * 3] || 0, verts[vi * 3 + 1] || 0, verts[vi * 3 + 2] || 0);
+                    if (ti >= 0 && ti * 2 + 1 < uvs.length) {
+                        outUv.push(uvs[ti * 2], uvs[ti * 2 + 1]);
+                    } else {
+                        outUv.push(0, 0);
+                    }
+                    if (ni >= 0 && ni * 3 + 2 < norms.length) {
+                        outNorm.push(norms[ni * 3], norms[ni * 3 + 1], norms[ni * 3 + 2]);
+                    } else {
+                        hasAllNormals = false;
+                        outNorm.push(0, 1, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    // Center trunk base at (0, 0, 0) and scale cleanly to 7.2m baseline height
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 1; i < outPos.length; i += 3) {
+        if (outPos[i] < minY) minY = outPos[i];
+        if (outPos[i] > maxY) maxY = outPos[i];
+    }
+    const height = Math.max(0.001, maxY - minY);
+    const baseThresh = minY + height * 0.06;
+    let sumBX = 0, sumBZ = 0, baseN = 0;
+    for (let i = 0; i < outPos.length; i += 3) {
+        if (outPos[i + 1] <= baseThresh) {
+            sumBX += outPos[i];
+            sumBZ += outPos[i + 2];
+            baseN++;
+        }
+    }
+    const cx = baseN > 0 ? sumBX / baseN : 0;
+    const cz = baseN > 0 ? sumBZ / baseN : 0;
+    const normScale = 7.2 / height;
+
+    for (let i = 0; i < outPos.length; i += 3) {
+        outPos[i] = (outPos[i] - cx) * normScale;
+        outPos[i + 1] = (outPos[i + 1] - minY) * normScale;
+        outPos[i + 2] = (outPos[i + 2] - cz) * normScale;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2));
+    if (hasAllNormals) {
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(outNorm, 3));
+    } else {
+        geo.computeVertexNormals();
+    }
+    geo.computeBoundingBox();
+    return geo;
+}
+
+(function loadGardenObjTrees() {
+    const texLoader = new THREE.TextureLoader();
+    const treeColorTex = texLoader.load('models/trees/violet.jpg');
+    treeColorTex.encoding = THREE.sRGBEncoding;
+    const treeAlphaTex = texLoader.load('models/trees/violet_a.jpg');
+
+    const treeMatBlossom = new THREE.MeshStandardMaterial({
+        map: treeColorTex,
+        alphaMap: treeAlphaTex,
+        alphaTest: 0.42,
+        side: THREE.DoubleSide,
+        color: 0xffffff,
+        roughness: 0.85,
+        metalness: 0.02
+    });
+
+    const treeMatGrove = new THREE.MeshStandardMaterial({
+        map: treeColorTex,
+        alphaMap: treeAlphaTex,
+        alphaTest: 0.42,
+        side: THREE.DoubleSide,
+        color: 0xe6efe0,
+        roughness: 0.88,
+        metalness: 0.02
+    });
+
+    fetch('models/trees/violet_tree-obj.obj')
+        .then((res) => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+        })
+        .then((objText) => {
+            const treeGeo = parseGardenTreeObj(objText);
+            gardenTreeLayout.forEach(([tx, tz, ts, isBlossom], idx) => {
+                const mesh = new THREE.Mesh(treeGeo, isBlossom ? treeMatBlossom : treeMatGrove);
+                mesh.position.set(tx, -0.05, tz);
+                mesh.rotation.y = idx * 2.39996;
+                mesh.scale.setScalar(ts);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+            });
+        })
+        .catch((err) => {
+            console.warn('No se pudo cargar violet_tree-obj.obj, usando árboles estilizados de respaldo:', err);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.9 });
+            const foliageGreenMat = new THREE.MeshStandardMaterial({ color: 0x7a9a65, roughness: 0.85 });
+            const foliageBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf49bb4, roughness: 0.78 });
+            gardenTreeLayout.forEach(([tx, tz, ts, isBlossom]) => {
+                const g = new THREE.Group();
+                const trunkH = 3.2 * ts;
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * ts, 0.28 * ts, trunkH, 10), trunkMat);
+                trunk.position.y = trunkH / 2;
+                trunk.castShadow = true;
+                g.add(trunk);
+                const crown = new THREE.Mesh(new THREE.SphereGeometry(1.75 * ts, 18, 14), isBlossom ? foliageBlossomMat : foliageGreenMat);
+                crown.position.set(0, trunkH + 1.15 * ts, 0);
+                crown.castShadow = true;
+                g.add(crown);
+                g.position.set(tx, 0, tz);
+                scene.add(g);
+            });
+        });
+})();
 
 // Low minimalist architectural garden perimeter hedge walls (keeping the open sky horizon)
 const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x5c7c4e, roughness: 0.95 });
@@ -4177,7 +4304,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v10_${++partSeq}`;
+        const id = `museo_v11_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4209,158 +4336,176 @@ function initPreplacedArt() {
 
     const PI = Math.PI;
 
-    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [Interior]
+    // 1. ONDA PERPETUA — Sala del Estanque (22.5, 22.5) [High-contrast bold wave over water]
     {
         const cx = 22.5, cz = 22.5;
         const count = 11;
-        const wavePalette = ['#22c55e', '#ffffff', '#10b981', '#ff3366', '#84cc16'];
+        const wavePalette = ['#111111', '#ff3366', '#88aa55', '#cc0033'];
+        const waveShapes = ['sphere', 'flower', 'sphere', 'star'];
+        let prevPt = null;
         for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
-            const x = cx + (t - 0.5) * 6.0;
-            const y = 3.3 + Math.sin(t * PI * 2) * 1.55;
-            const z = cz + Math.cos(t * PI * 2) * 0.9;
-            const bell = Math.pow(Math.sin(t * PI), 1.8);
-            const sc = 0.3 + bell * 3.7;
+            const x = cx + (t - 0.5) * 6.4;
+            const y = 3.4 + Math.sin(t * PI * 2) * 1.65;
+            const z = cz + Math.cos(t * PI * 2) * 0.95;
+            const bell = Math.pow(Math.sin(t * PI), 1.65);
+            const sc = 0.55 + bell * 3.8;
             const col = i === 5 ? 'gradient' : wavePalette[i % wavePalette.length];
-            part(x, y, z, 'sphere', col, sc);
+            const shp = i === 5 ? 'sphere' : waveShapes[i % waveShapes.length];
+            part(x, y, z, shp, col, sc, t * 0.6, t * PI, 0.25);
+            if (prevPt && i % 2 === 1) bond(prevPt, [x, y, z], '#111111');
+            prevPt = [x, y, z];
         }
         for (let i = 0; i < 8; i++) {
             const t = i / 7;
-            const x = cx + (t - 0.5) * 5.2;
-            const y = 2.6 - Math.sin(t * PI * 2) * 1.1;
-            const z = cz - Math.cos(t * PI * 2) * 0.85;
-            const col = i % 2 === 0 ? '#059669' : '#84cc16';
-            part(x, y, z, 'sphere', col, 0.28 + Math.pow(Math.sin(t * PI), 2) * 0.9);
+            const x = cx + (t - 0.5) * 5.6;
+            const y = 2.45 - Math.sin(t * PI * 2) * 1.15;
+            const z = cz - Math.cos(t * PI * 2) * 0.95;
+            const col = i % 3 === 0 ? '#cc0033' : (i % 3 === 1 ? '#111111' : '#88aa55');
+            part(x, y, z, i % 2 === 0 ? 'heart' : 'sphere', col, 0.42 + Math.pow(Math.sin(t * PI), 1.8) * 1.15, 0, t * PI, 0);
         }
     }
 
-    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Interior]
+    // 2. NÚCLEO EN ÓRBITA — Sala Noroeste (-22.5, -22.5) [Monumental obsidian knot + luminous gradient core]
     {
         const cx = -22.5, cz = -22.5;
-        part(cx, 4.65, cz, 'leaf', '#10b981', 7.2, 0.35, 0.4, 0);
-        part(cx, 4.65, cz, 'sphere', '#111111', 3.5);
-        part(cx, 1.45, cz, 'sphere', '#84cc16', 1.45);
-        part(cx + 2.5, 3.1, cz + 1.2, 'sphere', '#22c55e', 0.52);
-        part(cx - 2.4, 5.8, cz - 1.1, 'sphere', '#ff3366', 0.65);
-        part(cx + 1.4, 7.45, cz - 0.8, 'sphere', '#84cc16', 0.44);
-        part(cx, 8.2, cz, 'sphere', '#ffffff', 0.48);
+        part(cx, 4.75, cz, 'leaf', '#111111', 7.4, 0.38, 0.45, 0);
+        part(cx, 4.75, cz, 'sphere', 'gradient', 3.4);
+        part(cx, 4.75, cz, 'star', '#ff3366', 4.6, PI / 4, PI / 6, 0);
+        part(cx, 1.5, cz, 'flower', '#cc0033', 2.4, PI / 2, 0, 0);
+        const orbitNodes = [
+            [cx + 2.7, 3.0, cz + 1.3, 'heart', '#ff3366', 1.15, 0.2, 0.8],
+            [cx - 2.6, 5.9, cz - 1.2, 'flower', '#88aa55', 1.45, -0.3, -0.6],
+            [cx + 1.6, 7.6, cz - 0.9, 'star', '#cc0033', 1.1, 0.4, 0.5],
+            [cx - 1.7, 2.5, cz + 1.5, 'sphere', '#88aa55', 0.85, 0, 0],
+            [cx, 8.45, cz, 'sphere', '#111111', 0.72, 0, 0]
+        ];
+        orbitNodes.forEach(([ox, oy, oz, shp, col, sc, rx, ry]) => {
+            part(ox, oy, oz, shp, col, sc, rx, ry, 0);
+        });
+        bond([cx - 2.2, 3.6, cz + 1.0], [cx + 2.2, 5.9, cz - 1.0], '#cc0033');
     }
 
-    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Interior]
+    // 3. ESPIRAL CINÉTICA — Ala Oeste (-22.5, 7.5) [Dynamic 10-rung bold sculpture helix]
     {
         const cx = -22.5, cz = 7.5;
-        const rungs = 8;
+        const rungs = 10;
+        const colA = ['#ff3366', '#88aa55', '#cc0033', '#111111'];
+        const colB = ['gradient', '#cc0033', '#ff3366', '#88aa55'];
         for (let i = 0; i < rungs; i++) {
             const t = i / (rungs - 1);
-            const y = 1.65 + t * 5.95;
-            const angle = i * (PI / 5);
-            const r = 1.45 - t * 0.85;
+            const y = 1.55 + t * 6.35;
+            const angle = i * (PI / 4.5);
+            const r = 1.65 - t * 0.92;
             const pA = [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r];
             const pB = [cx - Math.cos(angle) * r, y, cz - Math.sin(angle) * r];
-            bond(pA, pB, i % 2 === 0 ? '#111111' : '#059669');
-            const nodeScale = 1.8 - t * 1.38;
-            const sphereCol = i % 2 === 0 ? '#22c55e' : '#ff3366';
-            const flowerCol = i % 3 === 0 ? '#84cc16' : (i % 3 === 1 ? '#10b981' : '#ffffff');
-            part(pA[0], pA[1], pA[2], 'sphere', sphereCol, nodeScale);
-            part(pB[0], pB[1], pB[2], 'flower', flowerCol, nodeScale * 1.05, 0, -angle + PI / 2, 0);
+            bond(pA, pB, i % 3 === 0 ? '#cc0033' : '#111111');
+            const nodeScale = 2.05 - t * 1.4;
+            const shpA = i % 3 === 0 ? 'star' : 'sphere';
+            const shpB = i % 3 === 1 ? 'heart' : 'flower';
+            part(pA[0], pA[1], pA[2], shpA, colA[i % colA.length], nodeScale, 0.25, angle, 0);
+            part(pB[0], pB[1], pB[2], shpB, colB[i % colB.length], nodeScale * 1.1, 0, -angle + PI / 2, 0.2);
         }
+        part(cx, 8.55, cz, 'star', 'gradient', 2.2, 0, PI / 4, 0);
     }
 
-    // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Interior]
+    // 4. DIÁLOGO EN CURVA — Ala Este (22.5, -7.5) [Opposing sculptural arcs in rich contrast]
     {
         const cx = 22.5, cz = -7.5;
-        const steps = 7;
+        const steps = 8;
         for (let i = 0; i < steps; i++) {
             const t = i / (steps - 1);
-            const y = 1.65 + t * 4.85;
-            const spread = Math.sin(t * PI) * 1.65 + 0.55;
-            const twist = t * 0.95;
+            const y = 1.55 + t * 5.25;
+            const spread = Math.sin(t * PI) * 1.85 + 0.55;
+            const twist = t * 1.1;
 
             const leftP = [cx - spread * Math.cos(twist), y, cz - spread * Math.sin(twist)];
             const rightP = [cx + spread * Math.cos(twist), y, cz + spread * Math.sin(twist)];
 
-            if (i % 2 === 0 && spread * 2 <= 2.4) {
+            if (i % 2 === 0 && spread * 2 <= 2.5) {
                 bond(leftP, rightP, '#111111');
             }
-            const leftScale = 2.7 * Math.pow(1 - t * 0.85, 1.35) + 0.28;
-            const rightScale = 0.28 + Math.pow(t, 1.5) * 2.5;
-            const leftCol = i % 2 === 0 ? '#22c55e' : '#ffffff';
-            const rightCol = i % 3 === 0 ? '#ff3366' : (i % 3 === 1 ? '#84cc16' : '#10b981');
-            part(leftP[0], leftP[1], leftP[2], 'sphere', leftCol, leftScale);
-            part(rightP[0], rightP[1], rightP[2], i % 2 === 0 ? 'heart' : 'sphere', rightCol, rightScale);
+            const leftScale = 2.8 * Math.pow(1 - t * 0.8, 1.3) + 0.35;
+            const rightScale = 0.38 + Math.pow(t, 1.35) * 2.75;
+            const leftCol = i % 2 === 0 ? '#111111' : '#88aa55';
+            const rightCol = i % 3 === 0 ? '#ff3366' : (i % 3 === 1 ? '#cc0033' : 'gradient');
+            part(leftP[0], leftP[1], leftP[2], i === 3 ? 'leaf' : 'sphere', leftCol, i === 3 ? 2.4 : leftScale, 0.2, twist, 0);
+            part(rightP[0], rightP[1], rightP[2], i % 2 === 0 ? 'heart' : 'flower', rightCol, rightScale, 0.15, -twist, 0);
         }
-        part(cx, 7.45, cz, 'star', '#10b981', 3.0, 0, PI / 4, 0);
-        part(cx, 6.25, cz, 'sphere', '#84cc16', 0.52);
+        part(cx, 7.75, cz, 'star', 'gradient', 3.4, 0, PI / 4, 0);
+        part(cx, 6.4, cz, 'sphere', '#111111', 0.65);
     }
 
-    // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Corredor]
+    // 5. CONSTELACIÓN EN EQUILIBRIO — Pasillo Sur (0, 39.5) [Calder-inspired mobile tower]
     {
         const cx = 0, cz = 39.5;
-        const stones = [
-            { x: -0.15, y: 2.05, z: 0.0, col: '#111111', sc: 3.8 },
-            { x: 0.45, y: 3.45, z: 0.15, col: '#10b981', sc: 1.95 },
-            { x: 0.0, y: 4.18, z: -0.05, col: '#84cc16', sc: 0.54 },
-            { x: -0.15, y: 4.58, z: 0.05, col: '#ff3366', sc: 0.36 },
-            { x: 0.05, y: 5.85, z: 0.0, col: 'gradient', sc: 3.3 },
-            { x: -0.25, y: 7.25, z: 0.1, col: '#22c55e', sc: 0.65 }
-        ];
-        stones.forEach(s => part(cx + s.x, s.y, cz + s.z, 'sphere', s.col, s.sc));
-        part(cx + 2.1, 5.5, cz + 0.5, 'sphere', '#84cc16', 0.52);
-        part(cx - 1.9, 3.8, cz - 0.45, 'sphere', '#22c55e', 1.0);
-        part(cx - 2.35, 4.4, cz - 0.35, 'sphere', '#ffffff', 0.34);
+        part(cx - 0.15, 2.05, cz, 'sphere', '#111111', 3.8);
+        part(cx + 0.35, 3.55, cz + 0.15, 'leaf', '#88aa55', 2.8, 0.35, 0.6, 0.2);
+        part(cx - 0.1, 4.65, cz - 0.05, 'heart', '#cc0033', 1.65, 0, 0.4, 0);
+        part(cx + 0.05, 6.05, cz, 'sphere', 'gradient', 3.35);
+        part(cx - 0.2, 7.65, cz + 0.1, 'star', '#ff3366', 1.65, 0.2, 0.5, 0);
+        // Cantilevered mobile arms
+        bond([cx - 2.1, 4.1, cz - 0.45], [cx + 0.3, 4.65, cz], '#111111');
+        bond([cx + 0.1, 5.95, cz], [cx + 2.25, 5.35, cz + 0.55], '#111111');
+        part(cx - 2.15, 4.05, cz - 0.48, 'flower', '#ff3366', 1.85, 0.2, 0.7, 0);
+        part(cx + 2.3, 5.3, cz + 0.58, 'star', '#88aa55', 1.65, 0.3, -0.5, 0);
+        part(cx - 2.45, 4.85, cz - 0.35, 'sphere', '#ffffff', 0.42);
     }
 
-    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Corredor]
+    // 6. COLUMNA INFINITA — Pasillo Oeste (-39.5, -15) [Bold architectural totem]
     {
         const cx = -39.5, cz = -15;
         const layers = [
-            { y: 1.55, type: 'star', col: '#22c55e', sc: 4.5, rx: PI / 2, ry: 0 },
-            { y: 2.35, type: 'sphere', col: '#111111', sc: 0.65, rx: 0, ry: 0 },
-            { y: 3.15, type: 'leaf', col: '#10b981', sc: 2.6, rx: 0, ry: PI / 4 },
-            { y: 4.05, type: 'sphere', col: '#ffffff', sc: 0.5, rx: 0, ry: 0 },
-            { y: 4.85, type: 'star', col: 'gradient', sc: 5.0, rx: PI / 2, ry: PI / 6 },
-            { y: 5.75, type: 'sphere', col: '#059669', sc: 0.6, rx: 0, ry: 0 },
-            { y: 6.55, type: 'star', col: '#84cc16', sc: 3.1, rx: PI / 2, ry: PI / 3 },
-            { y: 7.4, type: 'sphere', col: '#ff3366', sc: 0.42, rx: 0, ry: 0 },
-            { y: 7.95, type: 'star', col: '#10b981', sc: 1.5, rx: PI / 2, ry: 0 }
+            { y: 1.55, type: 'star', col: '#111111', sc: 4.6, rx: PI / 2, ry: 0 },
+            { y: 2.38, type: 'sphere', col: '#ff3366', sc: 0.8, rx: 0, ry: 0 },
+            { y: 3.2, type: 'leaf', col: '#88aa55', sc: 2.9, rx: 0.2, ry: PI / 4 },
+            { y: 4.15, type: 'flower', col: '#cc0033', sc: 2.6, rx: PI / 2, ry: PI / 5 },
+            { y: 5.05, type: 'star', col: 'gradient', sc: 5.2, rx: PI / 2, ry: PI / 6 },
+            { y: 5.95, type: 'sphere', col: '#111111', sc: 0.72, rx: 0, ry: 0 },
+            { y: 6.78, type: 'leaf', col: '#111111', sc: 2.35, rx: 0.15, ry: PI / 3 },
+            { y: 7.65, type: 'star', col: '#ff3366', sc: 2.8, rx: PI / 2, ry: PI / 2 },
+            { y: 8.45, type: 'heart', col: '#88aa55', sc: 1.55, rx: 0, ry: PI / 4 }
         ];
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
 
-    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Corredor]
+    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Rich chromatic S-ribbon]
     {
         const cx = 39.5, cz = 10;
-        const count = 10;
-        const palette = ['#22c55e', '#ff3366', '#84cc16', '#ffffff', '#10b981'];
+        const count = 12;
+        const palette = ['#ff3366', '#cc0033', '#88aa55', '#111111', 'gradient'];
         for (let i = 0; i < count; i++) {
             const t = i / (count - 1);
-            const x = cx + Math.sin(t * PI * 1.6) * (1.85 - t * 0.4);
-            const y = 1.9 + t * 5.6;
-            const z = cz + Math.cos(t * PI * 1.6) * (1.25 - t * 0.25);
-            const sc = 4.6 * Math.pow(1 - t * 0.88, 1.4) + 0.32;
-            part(x, y, z, 'flower', palette[i % palette.length], sc, 0.35 * t, t * PI * 1.3, 0.2);
+            const x = cx + Math.sin(t * PI * 1.8) * (2.05 - t * 0.45);
+            const y = 1.75 + t * 6.0;
+            const z = cz + Math.cos(t * PI * 1.8) * (1.35 - t * 0.3);
+            const sc = 4.7 * Math.pow(1 - t * 0.82, 1.35) + 0.48;
+            const shp = i % 3 === 2 ? 'heart' : (i % 4 === 3 ? 'star' : 'flower');
+            part(x, y, z, shp, palette[i % palette.length], sc, 0.38 * t, t * PI * 1.4, 0.25);
             if (i % 2 === 1) {
-                const orbCol = i % 4 === 1 ? '#059669' : '#84cc16';
-                part(x + 0.75, y - 0.25, z - 0.5, 'sphere', orbCol, 0.28 + (1 - t) * 0.52);
+                const orbCol = i % 4 === 1 ? '#111111' : '#88aa55';
+                part(x + 0.82, y - 0.22, z - 0.55, 'sphere', orbCol, 0.34 + (1 - t) * 0.58);
             }
         }
     }
 
-    // 8. ECLIPSE — Pasillo Norte (-18, -39.5) [Corredor hacia el Jardín Exterior]
+    // 8. ECLIPSE — Pasillo Norte (-18, -39.5) [High-drama chromatic portal before the Exterior Garden]
     {
-        const cx = -18, cy = 4.35, cz = -39.5;
-        const haloR = 2.95;
-        const haloPalette = ['#22c55e', '#ffffff', '#84cc16', '#10b981', '#ffffff'];
+        const cx = -18, cy = 4.45, cz = -39.5;
+        const haloR = 3.1;
+        const haloPalette = ['#111111', '#ff3366', '#88aa55', '#cc0033', '#ffffff'];
         for (let i = 0; i < 14; i++) {
             const a = (i * 2 * PI) / 14;
             const px = cx + Math.cos(a) * haloR;
             const py = cy + Math.sin(a) * haloR;
             const phase = (Math.cos(a - PI / 4) + 1) / 2;
-            const sc = 0.28 + Math.pow(phase, 2.1) * 1.5;
-            part(px, py, cz, 'sphere', haloPalette[i % haloPalette.length], sc);
+            const sc = 0.36 + Math.pow(phase, 1.9) * 1.55;
+            const shp = i % 4 === 0 ? 'star' : 'sphere';
+            part(px, py, cz, shp, haloPalette[i % haloPalette.length], sc, 0, 0, a);
         }
-        part(cx - 0.35, cy, cz + 0.22, 'sphere', '#111111', 4.1);
-        part(cx + 0.55, cy + 0.22, cz - 0.42, 'flower', 'gradient', 5.2, 0, 0, PI / 8);
+        part(cx - 0.38, cy, cz + 0.25, 'sphere', '#111111', 4.2);
+        part(cx + 0.58, cy + 0.24, cz - 0.42, 'flower', 'gradient', 5.4, 0, 0, PI / 8);
+        part(cx + 0.1, cy - 0.15, cz + 0.85, 'leaf', '#88aa55', 2.4, 0.4, 0.6, 0);
     }
 
     window.isGameInitialized = wasInitialized;
