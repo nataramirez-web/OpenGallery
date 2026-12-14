@@ -58,7 +58,7 @@ const PEDESTAL_DATA = [
     { x: 22.5, z: -7.5, code: '04', room: 'ALA ESTE', title: 'FAUNA ESCULTÓRICA', desc: 'Escultura zoomorfa contemporánea en degradado, rosa, carmesí y acentos oliva.' },
     { x: 0, z: 39.5, code: '05', room: 'PASILLO SUR', title: 'CABEZA MONUMENTAL', desc: 'Escultura gigante de cabeza 3D en degradado satinado en el eje del corredor sur.' },
     { x: -39.5, z: -15, code: '06', room: 'PASILLO OESTE', title: 'COLUMNA INFINITA', desc: 'Tótem vertical de siete niveles suspendidos con separación limpia en el corredor oeste.' },
-    { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Cinta ascendente en S desde una gran flor base hasta micro-pétalos en el pasillo este.' },
+    { x: 39.5, z: 10, code: '07', room: 'PASILLO ESTE', title: 'CASCADA DE PÉTALOS', desc: 'Espiral minimalista de nueve corazones suspendidos sin superposición en el pasillo este.' },
     { x: -18, z: -39.5, code: '08', room: 'PASILLO NORTE', title: 'ECLIPSE', desc: 'Halo graduado de 14 perlas junto al pasillo hacia el jardín exterior.' }
 ];
 
@@ -4520,7 +4520,7 @@ function initPreplacedArt() {
 
     let partSeq = 0;
     function part(x, y, z, type, color, scale, rx = 0, ry = 0, rz = 0) {
-        const id = `museo_v20_${++partSeq}`;
+        const id = `museo_v21_${++partSeq}`;
         const rot = new THREE.Euler(rx, ry, rz);
         const mesh = placeShape(new THREE.Vector3(x, y, z), up, type, color, scale, rot, null, 1.0, true, id);
         mesh.userData.basePosition.set(x, y, z);
@@ -4667,24 +4667,31 @@ function initPreplacedArt() {
         layers.forEach(l => part(cx, l.y, cz, l.type, l.col, l.sc, l.rx, l.ry, 0));
     }
 
-    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [60/30/10 chromatic floral S-ribbon]
+    // 7. CASCADA DE PÉTALOS — Pasillo Este (39.5, 10) [Ultra-fine minimalist contemporary spiral of 9 strictly non-overlapping sculpted hearts]
     {
         const cx = 39.5, cz = 10;
-        const count = 12;
-        const palette = ['gradient', '#ff3366', '#cc0033', '#88aa55', '#ff3366', 'gradient', '#88aa55', '#cc0033', '#ff3366', '#88aa55', 'gradient', '#cc0033'];
-        for (let i = 0; i < count; i++) {
-            const t = i / (count - 1);
-            const x = cx + Math.sin(t * PI * 1.8) * (2.05 - t * 0.45);
-            const y = 1.75 + t * 6.0;
-            const z = cz + Math.cos(t * PI * 1.8) * (1.35 - t * 0.3);
-            const sc = 4.7 * Math.pow(1 - t * 0.82, 1.35) + 0.48;
-            const shp = i % 3 === 2 ? 'heart' : (i % 4 === 3 ? 'star' : 'flower');
-            part(x, y, z, shp, palette[i], sc, 0.38 * t, t * PI * 1.4, 0.25);
-            if (i % 2 === 1) {
-                const orbCol = i % 4 === 1 ? '#111111' : '#88aa55';
-                part(x + 0.82, y - 0.22, z - 0.55, 'sphere', orbCol, 0.34 + (1 - t) * 0.58);
-            }
-        }
+        const heartCascade = [
+            { sc: 2.15, col: 'gradient', y: 2.05, rXY: 0.40, ang: -0.50 },
+            { sc: 1.65, col: '#ffffff',  y: 3.35, rXY: 1.35, ang:  0.15 },
+            { sc: 1.35, col: '#ff3366',  y: 4.45, rXY: 1.65, ang:  0.90 },
+            { sc: 1.12, col: '#cc0033',  y: 5.45, rXY: 1.60, ang:  1.70 },
+            { sc: 0.94, col: '#88aa55',  y: 6.35, rXY: 1.40, ang:  2.50 },
+            { sc: 0.78, col: '#ffffff',  y: 7.15, rXY: 1.15, ang:  3.30 },
+            { sc: 0.64, col: 'gradient', y: 7.88, rXY: 0.90, ang:  4.10 },
+            { sc: 0.52, col: '#ff3366',  y: 8.55, rXY: 0.62, ang:  4.90 },
+            { sc: 0.40, col: '#111111',  y: 9.18, rXY: 0.25, ang:  5.60 }
+        ];
+        heartCascade.forEach((h) => {
+            const x = cx + Math.sin(h.ang) * h.rXY;
+            const z = cz + Math.cos(h.ang) * h.rXY * 1.15;
+            part(
+                x, h.y, z,
+                'heart', h.col, h.sc,
+                0.14 * Math.sin(h.ang),
+                h.ang + PI / 2,
+                0.22 * Math.cos(h.ang)
+            );
+        });
     }
 
     // 8. ECLIPSE — Pasillo Norte (-18, -39.5) [Chromatic portal bridging gallery rose/gradient to exterior garden green]
