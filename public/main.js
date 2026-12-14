@@ -253,7 +253,7 @@ const ATMOSPHERE_CONFIG = {
         ambientColor: 0x8da2fb, ambientInt: 0.22,
         hemiSky: 0x3b82f6, hemiGround: 0x3b0764, hemiInt: 0.28,
         dirColor: 0xc7d2fe, dirInt: 0.38, dirPos: [-35, 48, 35],
-        exposure: 0.95, nightLightsInt: 1.45
+        exposure: 0.30, nightLightsInt: 1.45
     }
 };
 
