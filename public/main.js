@@ -244,12 +244,12 @@ function getSkyEnvTexture(mode) {
     return skyEnvTextures[mode];
 }
 
-// Official Three.js UltraHDR Texture (from webgl_loader_texture_ultrahdr.html: spruit_sunrise_2k.hdr.jpg)
+// Clean 360° seamless sunrise sky & clouds HDRI texture (zero power lines / towers)
 let ultraHdrTexture = null;
 let ultraHdrEnvTexture = null;
 const ultraHdrLoader = new THREE.TextureLoader();
 ultraHdrLoader.load(
-    'textures/spruit_sunrise_2k.hdr.jpg',
+    'textures/sky_clouds_sunrise_2k.jpg',
     (tex) => {
         tex.mapping = THREE.EquirectangularReflectionMapping;
         tex.wrapS = THREE.RepeatWrapping;
@@ -266,7 +266,7 @@ ultraHdrLoader.load(
     },
     undefined,
     (err) => {
-        console.warn('No se pudo cargar spruit_sunrise_2k.hdr.jpg, usando cielo procedural espejado:', err);
+        console.warn('No se pudo cargar sky_clouds_sunrise_2k.jpg, usando cielo procedural espejado:', err);
     }
 );
 
