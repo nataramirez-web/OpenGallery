@@ -1698,6 +1698,20 @@ input[type=range]::-webkit-slider-runnable-track {
     transform: scale(1.15);
 }
 
+.postfx-ctrl-locked {
+    opacity: 0.62;
+}
+
+.postfx-ctrl-locked input[type="range"] {
+    cursor: not-allowed;
+}
+
+.postfx-ctrl-locked .postfx-ctrl-top span {
+    color: var(--highlight);
+    font-size: 9.5px;
+    letter-spacing: 1.4px;
+}
+
 .postfx-toggle-row {
     display: flex;
     justify-content: space-between;

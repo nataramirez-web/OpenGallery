@@ -424,12 +424,12 @@
                     </select>
                 </div>
 
-                <div class="postfx-ctrl">
+                <div class="postfx-ctrl postfx-ctrl-locked">
                     <div class="postfx-ctrl-top">
                         <label for="pfx-sao-intensity">INTENSIDAD (saoIntensity)</label>
-                        <span id="val-sao-intensity">0.14</span>
+                        <span id="val-sao-intensity">0.00 · BLOQUEADO</span>
                     </div>
-                    <input type="range" id="pfx-sao-intensity" min="0" max="1" step="0.01" value="0.14">
+                    <input type="range" id="pfx-sao-intensity" min="0" max="1" step="0.01" value="0" disabled>
                 </div>
 
                 <div class="postfx-ctrl">
@@ -597,9 +597,17 @@
                 </div>
 
                 <div class="postfx-toggle-row">
-                    <span>REFLEJOS HDRI ESPEJADO</span>
+                    <span>TEXTURA ULTRAHDR (SPRUIT SUNRISE)</span>
                     <label class="postfx-switch">
-                        <input type="checkbox" id="pfx-hdri-env">
+                        <input type="checkbox" id="pfx-ultrahdr-bg" checked>
+                        <span class="postfx-slider-toggle"></span>
+                    </label>
+                </div>
+
+                <div class="postfx-toggle-row">
+                    <span>REFLEJOS ULTRAHDR (IBL)</span>
+                    <label class="postfx-switch">
+                        <input type="checkbox" id="pfx-hdri-env" checked>
                         <span class="postfx-slider-toggle"></span>
                     </label>
                 </div>

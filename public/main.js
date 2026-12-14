@@ -223,21 +223,65 @@ const skyTextures = {
     night: createSkyTexture('night')
 };
 
-// Optional PMREM environment maps derived from the mirrored HDRI skies
+// Optional PMREM environment maps derived from the mirrored HDRI skies & UltraHDR texture
 const skyEnvTextures = {};
 let pmremGen = null;
+function ensurePmremGen() {
+    if (!pmremGen) {
+        pmremGen = new THREE.PMREMGenerator(renderer);
+        pmremGen.compileEquirectangularShader();
+    }
+    return pmremGen;
+}
+
 function getSkyEnvTexture(mode) {
     if (skyEnvTextures[mode]) return skyEnvTextures[mode];
     try {
-        if (!pmremGen) {
-            pmremGen = new THREE.PMREMGenerator(renderer);
-            pmremGen.compileEquirectangularShader();
-        }
-        skyEnvTextures[mode] = pmremGen.fromEquirectangular(skyTextures[mode]).texture;
+        skyEnvTextures[mode] = ensurePmremGen().fromEquirectangular(skyTextures[mode]).texture;
     } catch (e) {
         skyEnvTextures[mode] = null;
     }
     return skyEnvTextures[mode];
+}
+
+// Official Three.js UltraHDR Texture (from webgl_loader_texture_ultrahdr.html: spruit_sunrise_2k.hdr.jpg)
+let ultraHdrTexture = null;
+let ultraHdrEnvTexture = null;
+const ultraHdrLoader = new THREE.TextureLoader();
+ultraHdrLoader.load(
+    'textures/spruit_sunrise_2k.hdr.jpg',
+    (tex) => {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        tex.needsUpdate = true;
+        ultraHdrTexture = tex;
+        try {
+            ultraHdrEnvTexture = ensurePmremGen().fromEquirectangular(tex).texture;
+        } catch (e) {
+            ultraHdrEnvTexture = null;
+        }
+        applyEnvironmentAndSky();
+    },
+    undefined,
+    (err) => {
+        console.warn('No se pudo cargar spruit_sunrise_2k.hdr.jpg, usando cielo procedural espejado:', err);
+    }
+);
+
+function applyEnvironmentAndSky() {
+    const ultraBgOn = typeof postFxState === 'undefined' ? true : postFxState.ultraHdrBgEnabled;
+    const hdriEnvOn = typeof postFxState === 'undefined' ? true : postFxState.hdriEnvEnabled;
+    const useUltraBg = ultraBgOn && ultraHdrTexture;
+    scene.background = useUltraBg ? ultraHdrTexture : skyTextures[currentAtmosphere];
+    if (hdriEnvOn) {
+        scene.environment = (ultraBgOn && ultraHdrEnvTexture)
+            ? ultraHdrEnvTexture
+            : getSkyEnvTexture(currentAtmosphere);
+    } else {
+        scene.environment = null;
+    }
 }
 
 let currentAtmosphere = 'day';
@@ -355,11 +399,13 @@ let saoPass = null;
 let bloomPass = null;
 let fxaaPass = null;
 
+const LOCKED_SAO_INTENSITY = 0.0;
+
 const POSTFX_DEFAULTS = {
     saoEnabled: true,
     saoOutput: 'default', // 'default' | 'beauty' | 'sao' | 'depth' | 'normal'
     saoBias: 0.5,
-    saoIntensity: 0.14,
+    saoIntensity: LOCKED_SAO_INTENSITY,
     saoScale: 6.0,
     saoKernelRadius: 48,
     saoMinResolution: 0.0,
@@ -371,7 +417,8 @@ const POSTFX_DEFAULTS = {
     bloomStrength: 0.28,
     bloomThreshold: 0.92,
     fxaaEnabled: true,
-    hdriEnvEnabled: false
+    ultraHdrBgEnabled: true,
+    hdriEnvEnabled: true
 };
 
 const postFxState = { ...POSTFX_DEFAULTS };
@@ -1367,8 +1414,8 @@ function setAtmosphere(mode, silent = false) {
     const cfg = ATMOSPHERE_CONFIG[mode];
     if (!cfg) return;
     currentAtmosphere = mode;
-    scene.background = skyTextures[mode];
-    scene.environment = postFxState.hdriEnvEnabled ? getSkyEnvTexture(mode) : null;
+    postFxState.ultraHdrBgEnabled = (mode === 'day');
+    applyEnvironmentAndSky();
     scene.fog.color.setHex(cfg.fogColor);
     scene.fog.density = cfg.fogDensity;
 
@@ -2238,9 +2285,11 @@ const pfxBloomEnabled = document.getElementById('pfx-bloom-enabled');
 const pfxBloomStrength = document.getElementById('pfx-bloom-strength');
 const pfxBloomThreshold = document.getElementById('pfx-bloom-threshold');
 const pfxFxaaEnabled = document.getElementById('pfx-fxaa-enabled');
+const pfxUltraHdrBg = document.getElementById('pfx-ultrahdr-bg');
 const pfxHdriEnv = document.getElementById('pfx-hdri-env');
 
 function applyPostFxSettings() {
+    postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
     const isDebugOutput = postFxState.saoOutput === 'sao' || postFxState.saoOutput === 'depth' || postFxState.saoOutput === 'normal';
     if (saoPass && typeof THREE.SAOPass !== 'undefined') {
         const outputMap = {
@@ -2253,7 +2302,7 @@ function applyPostFxSettings() {
         saoPass.enabled = postFxState.saoEnabled;
         saoPass.params.output = outputMap[postFxState.saoOutput] ?? THREE.SAOPass.OUTPUT.Default;
         saoPass.params.saoBias = postFxState.saoBias;
-        saoPass.params.saoIntensity = postFxState.saoIntensity;
+        saoPass.params.saoIntensity = LOCKED_SAO_INTENSITY;
         saoPass.params.saoScale = postFxState.saoScale;
         saoPass.params.saoKernelRadius = postFxState.saoKernelRadius;
         saoPass.params.saoMinResolution = postFxState.saoMinResolution;
@@ -2270,14 +2319,16 @@ function applyPostFxSettings() {
     if (fxaaPass) {
         fxaaPass.enabled = postFxState.fxaaEnabled;
     }
-    scene.environment = postFxState.hdriEnvEnabled ? getSkyEnvTexture(currentAtmosphere) : null;
+    applyEnvironmentAndSky();
 }
 
 function syncPostFxUI() {
     if (!postFxPanel) return;
+    postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
     pfxSaoEnabled.checked = postFxState.saoEnabled;
     pfxSaoOutput.value = postFxState.saoOutput;
-    pfxSaoIntensity.value = postFxState.saoIntensity;
+    pfxSaoIntensity.value = LOCKED_SAO_INTENSITY;
+    pfxSaoIntensity.disabled = true;
     pfxSaoBias.value = postFxState.saoBias;
     pfxSaoScale.value = postFxState.saoScale;
     pfxSaoRadius.value = postFxState.saoKernelRadius;
@@ -2287,7 +2338,7 @@ function syncPostFxUI() {
     pfxSaoBlurStdDev.value = postFxState.saoBlurStdDev;
     pfxSaoBlurCutoff.value = postFxState.saoBlurDepthCutoff;
 
-    document.getElementById('val-sao-intensity').textContent = postFxState.saoIntensity.toFixed(2);
+    document.getElementById('val-sao-intensity').textContent = '0.00 · BLOQUEADO';
     document.getElementById('val-sao-bias').textContent = postFxState.saoBias.toFixed(2);
     document.getElementById('val-sao-scale').textContent = postFxState.saoScale.toFixed(1);
     document.getElementById('val-sao-radius').textContent = String(Math.round(postFxState.saoKernelRadius));
@@ -2322,6 +2373,7 @@ function syncPostFxUI() {
     document.getElementById('val-bloom-threshold').textContent = postFxState.bloomThreshold.toFixed(2);
 
     pfxFxaaEnabled.checked = postFxState.fxaaEnabled;
+    if (pfxUltraHdrBg) pfxUltraHdrBg.checked = postFxState.ultraHdrBgEnabled;
     pfxHdriEnv.checked = postFxState.hdriEnvEnabled;
 }
 
@@ -2393,8 +2445,9 @@ if (postFxPanel) {
         applyPostFxSettings();
     });
     pfxSaoIntensity.addEventListener('input', () => {
-        postFxState.saoIntensity = parseFloat(pfxSaoIntensity.value);
-        document.getElementById('val-sao-intensity').textContent = postFxState.saoIntensity.toFixed(2);
+        postFxState.saoIntensity = LOCKED_SAO_INTENSITY;
+        pfxSaoIntensity.value = LOCKED_SAO_INTENSITY;
+        document.getElementById('val-sao-intensity').textContent = '0.00 · BLOQUEADO';
         applyPostFxSettings();
     });
     pfxSaoBias.addEventListener('input', () => {
@@ -2486,6 +2539,12 @@ if (postFxPanel) {
         postFxState.fxaaEnabled = pfxFxaaEnabled.checked;
         applyPostFxSettings();
     });
+    if (pfxUltraHdrBg) {
+        pfxUltraHdrBg.addEventListener('change', () => {
+            postFxState.ultraHdrBgEnabled = pfxUltraHdrBg.checked;
+            applyPostFxSettings();
+        });
+    }
     pfxHdriEnv.addEventListener('change', () => {
         postFxState.hdriEnvEnabled = pfxHdriEnv.checked;
         applyPostFxSettings();
