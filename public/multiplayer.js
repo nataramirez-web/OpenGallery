@@ -197,6 +197,16 @@ socket.on('init_data', (data) => {
         }
     }
 
+    // Clean up any stale avatars on reconnect
+    for (const existingId in otherPlayers) {
+        if (!data.players || !data.players[existingId]) {
+            if (typeof scene !== 'undefined' && otherPlayers[existingId] && otherPlayers[existingId].isObject3D) {
+                scene.remove(otherPlayers[existingId]);
+            }
+            delete otherPlayers[existingId];
+        }
+    }
+
     for (const id in data.players) {
         if (id !== socket.id && !otherPlayers[id]) {
             addPlayerAvatar(id, data.players[id]);
@@ -255,14 +265,24 @@ socket.on('model_registered', (model) => {
 socket.on('player_joined', (data) => {
     if (data.id !== socket.id && !otherPlayers[data.id]) {
         addPlayerAvatar(data.id, data.state);
+        if (typeof showToast === 'function') {
+            showToast(`VISITANTE ${data.id.substring(0, 4).toUpperCase()} ENTRÓ AL MUSEO`);
+        }
     }
     updatePlayerCount();
 });
 
 socket.on('player_moved', (data) => {
-    if (otherPlayers[data.id]) {
-        otherPlayers[data.id].position.set(data.state.x, data.state.y, data.state.z);
-        otherPlayers[data.id].rotation.set(0, data.state.ry || 0, 0);
+    if (!data || data.id === socket.id) return;
+    if (!otherPlayers[data.id]) {
+        addPlayerAvatar(data.id, data.state || {});
+        updatePlayerCount();
+    }
+    const avatar = otherPlayers[data.id];
+    if (avatar && avatar.userData) {
+        avatar.userData.targetPos.set(data.state.x, data.state.y, data.state.z);
+        avatar.userData.targetYaw = data.state.ry || 0;
+        avatar.userData.lastUpdate = performance.now();
     }
 });
 
@@ -285,32 +305,228 @@ socket.on('space_reset', (presetData) => {
 
 socket.on('player_left', (id) => {
     if (otherPlayers[id]) {
+        if (typeof scene !== 'undefined' && otherPlayers[id].isObject3D) {
+            scene.remove(otherPlayers[id]);
+        }
         delete otherPlayers[id];
     }
     updatePlayerCount();
 });
 
-// Track other players only for the Museum Map & visitor counter (no 3D capsule avatars in the gallery)
-function addPlayerAvatar(id, state) {
-    if (typeof THREE === 'undefined') return;
-    otherPlayers[id] = {
-        position: new THREE.Vector3(state.x || 0, state.y || 1.7, state.z || 5),
-        rotation: new THREE.Euler(0, state.ry || 0, 0)
-    };
+// Sleek minimalist 3D Visitor Avatars visible throughout the museum & garden
+const VISITOR_ACCENT_COLORS = ['#ff3366', '#88aa55', '#ff7e5f', '#cc0033', '#111111', '#e62e5c'];
+
+function pickVisitorColor(id) {
+    let hash = 0;
+    const str = String(id || 'vis');
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+    }
+    return VISITOR_ACCENT_COLORS[Math.abs(hash) % VISITOR_ACCENT_COLORS.length];
 }
 
-// Broadcast player movement periodically (only when multiplayer server is active)
-if (isMultiplayerAvailable) {
-    setInterval(() => {
-        if (typeof camera !== 'undefined' && typeof controls !== 'undefined') {
-            const pos = controls.getObject().position;
-            const rot = camera.rotation;
-            socket.emit('player_move', {
-                x: pos.x, y: pos.y, z: pos.z,
-                rx: rot.x, ry: rot.y, rz: rot.z
-            });
+function createVisitorNameSprite(label, accentHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(18, 18, 22, 0.86)';
+    ctx.beginPath();
+    ctx.moveTo(22, 10);
+    ctx.lineTo(234, 10);
+    ctx.quadraticCurveTo(246, 10, 246, 22);
+    ctx.lineTo(246, 42);
+    ctx.quadraticCurveTo(246, 54, 234, 54);
+    ctx.lineTo(22, 54);
+    ctx.quadraticCurveTo(10, 54, 10, 42);
+    ctx.lineTo(10, 22);
+    ctx.quadraticCurveTo(10, 10, 22, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Accent dot
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.arc(34, 32, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 22px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 52, 33);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, toneMapped: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(1.45, 0.36, 1);
+    return sprite;
+}
+
+function addPlayerAvatar(id, state) {
+    if (typeof THREE === 'undefined') return;
+    const accentHex = pickVisitorColor(id);
+    const accentInt = parseInt(accentHex.replace('#', '0x'), 16);
+
+    const group = new THREE.Group();
+    const startX = (state && typeof state.x === 'number') ? state.x : 0;
+    const startY = (state && typeof state.y === 'number') ? state.y : 1.7;
+    const startZ = (state && typeof state.z === 'number') ? state.z : 5;
+    const startYaw = (state && typeof state.ry === 'number') ? state.ry : 0;
+
+    // Group origin sits at visitor eye height (y = 1.7 when standing) so feet touch y = 0 cleanly
+    const bodyGroup = new THREE.Group();
+
+    const ceramicWhiteMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfafafb,
+        roughness: 0.32,
+        metalness: 0.06,
+        clearcoat: 0.5
+    });
+    const accentMat = new THREE.MeshPhysicalMaterial({
+        color: accentInt,
+        roughness: 0.28,
+        metalness: 0.12,
+        clearcoat: 0.6,
+        emissive: accentInt,
+        emissiveIntensity: 0.16
+    });
+
+    // Tapered sculptural gallery figure torso (local y from -1.58 to -0.52)
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.28, 1.02, 24), ceramicWhiteMat);
+    torso.position.y = -1.07;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    bodyGroup.add(torso);
+
+    // Rounded shoulders dome
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.195, 22, 16), ceramicWhiteMat);
+    shoulders.position.y = -0.56;
+    shoulders.scale.set(1.12, 0.78, 0.92);
+    shoulders.castShadow = true;
+    bodyGroup.add(shoulders);
+
+    // Accent collar ring
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.032, 12, 28), accentMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -0.46;
+    bodyGroup.add(collar);
+
+    // Floating sculptural head (eye level ~ -0.18 -> world 1.52..1.72)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 20), ceramicWhiteMat);
+    head.position.y = -0.16;
+    head.castShadow = true;
+    bodyGroup.add(head);
+
+    // Directional gaze visor on front (-Z) so you clearly see where the visitor is looking
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.075, 0.08), accentMat);
+    visor.position.set(0, -0.14, -0.185);
+    bodyGroup.add(visor);
+
+    // Ground presence ring right beneath feet (local y = -1.66)
+    const footRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.30, 0.39, 32),
+        new THREE.MeshBasicMaterial({ color: accentInt, side: THREE.DoubleSide, transparent: true, opacity: 0.72, toneMapped: false })
+    );
+    footRing.rotation.x = -Math.PI / 2;
+    footRing.position.y = -1.66;
+    bodyGroup.add(footRing);
+
+    group.add(bodyGroup);
+
+    // Floating crisp nametag above the visitor's head
+    const tag = createVisitorNameSprite(`VISITANTE ${String(id).substring(0, 4).toUpperCase()}`, accentHex);
+    tag.position.set(0, 0.38, 0);
+    group.add(tag);
+
+    group.position.set(startX, startY, startZ);
+    group.rotation.set(0, startYaw, 0);
+    group.userData = {
+        id,
+        bodyGroup,
+        footRing,
+        targetPos: new THREE.Vector3(startX, startY, startZ),
+        targetYaw: startYaw,
+        bobPhase: Math.random() * Math.PI * 2,
+        lastUpdate: performance.now()
+    };
+
+    if (typeof scene !== 'undefined') {
+        scene.add(group);
+    }
+    otherPlayers[id] = group;
+}
+
+// Smooth 60fps avatar interpolation & walk/fly animation called from main.js animate()
+window.updateOtherPlayers = function(delta, time) {
+    const smoothPos = 1 - Math.exp(-12.0 * delta);
+    const smoothRot = 1 - Math.exp(-14.0 * delta);
+    for (const id in otherPlayers) {
+        const av = otherPlayers[id];
+        if (!av || !av.userData || !av.userData.targetPos) continue;
+
+        const dist = av.position.distanceTo(av.userData.targetPos);
+        av.position.lerp(av.userData.targetPos, smoothPos);
+
+        // Shortest-angle yaw interpolation
+        let diff = av.userData.targetYaw - av.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        av.rotation.y += diff * smoothRot;
+
+        // Subtle natural stride bob when walking, gentle hover when flying
+        const isMoving = dist > 0.04;
+        const isFlying = av.position.y > 2.25;
+        if (av.userData.bodyGroup) {
+            if (isFlying) {
+                av.userData.bodyGroup.position.y = Math.sin(time * 2.4 + av.userData.bobPhase) * 0.08;
+            } else if (isMoving) {
+                av.userData.bodyGroup.position.y = Math.abs(Math.sin(time * 9.0 + av.userData.bobPhase)) * 0.065;
+            } else {
+                av.userData.bodyGroup.position.y *= Math.max(0, 1 - delta * 8);
+            }
         }
-    }, 50);
+        if (av.userData.footRing) {
+            av.userData.footRing.visible = !isFlying;
+        }
+    }
+};
+
+// Broadcast player movement periodically (only when multiplayer server is active)
+const _mpLookDir = (typeof THREE !== 'undefined') ? new THREE.Vector3() : null;
+
+function emitCurrentPlayerState() {
+    if (!isMultiplayerAvailable || typeof camera === 'undefined' || typeof controls === 'undefined') return;
+    const pos = controls.getObject().position;
+    let yaw = controls.getObject().rotation.y || 0;
+    if (_mpLookDir) {
+        camera.getWorldDirection(_mpLookDir);
+        if (Math.hypot(_mpLookDir.x, _mpLookDir.z) > 0.001) {
+            yaw = Math.atan2(-_mpLookDir.x, -_mpLookDir.z);
+        }
+    }
+    socket.emit('player_move', {
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        rx: camera.rotation.x || 0,
+        ry: yaw,
+        rz: 0
+    });
+}
+
+if (isMultiplayerAvailable) {
+    socket.on('connect', () => {
+        emitCurrentPlayerState();
+    });
+    setInterval(emitCurrentPlayerState, 50);
 } else {
     updatePlayerCount();
 }

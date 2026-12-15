@@ -827,7 +827,7 @@ function createWaterRippleTexture() {
 }
 const poolWaterTex = createWaterRippleTexture();
 
-function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specular = 0xe0f2fe, resolution = 128 }) {
+function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specular = 0xe0f2fe, resolution = 128, staticObstacle = null }) {
     if (typeof THREE.GPUComputationRenderer === 'undefined') {
         const fallbackMat = new THREE.MeshPhysicalMaterial({
             color: 0x38bdf8, map: poolWaterTex, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.86
@@ -837,6 +837,20 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
         fallbackMesh.receiveShadow = true;
         scene.add(fallbackMesh);
         return null;
+    }
+
+    // Shared obstacle array (up to 4 solid AABBs in local pond coords: vec4(cx, cy, halfW, halfD))
+    // Slot 0 = static architecture (pedestal / stone bridge), slots 1..3 = dynamic placed objects touching the water
+    const obstacleVecs = [
+        new THREE.Vector4(9999, 9999, 0, 0),
+        new THREE.Vector4(9999, 9999, 0, 0),
+        new THREE.Vector4(9999, 9999, 0, 0),
+        new THREE.Vector4(9999, 9999, 0, 0)
+    ];
+    let initialObsCount = 0;
+    if (staticObstacle) {
+        obstacleVecs[0].set(staticObstacle.cx || 0, staticObstacle.cy || 0, staticObstacle.hx || 0, staticObstacle.hy || 0);
+        initialObsCount = 1;
     }
 
     let gpuCompute = null;
@@ -856,28 +870,55 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
                 uniform float viscosityConstant;
                 uniform float heightCompensation;
                 uniform vec2 pondBounds;
+                uniform vec4 obstacles[4];
+                uniform int numObstacles;
+
+                bool isBlockedUV(vec2 pUV, vec2 cellSize) {
+                    if (pUV.x <= cellSize.x * 1.5 || pUV.x >= 1.0 - cellSize.x * 1.5 ||
+                        pUV.y <= cellSize.y * 1.5 || pUV.y >= 1.0 - cellSize.y * 1.5) {
+                        return true;
+                    }
+                    vec2 lp = (pUV - vec2(0.5)) * pondBounds;
+                    for (int i = 0; i < 4; i++) {
+                        if (i >= numObstacles) break;
+                        vec4 obs = obstacles[i];
+                        if (abs(lp.x - obs.x) <= obs.z && abs(lp.y - obs.y) <= obs.w) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
 
                 void main() {
                     vec2 cellSize = 1.0 / resolution.xy;
                     vec2 uv = gl_FragCoord.xy * cellSize;
 
-                    vec4 heightmapValue = texture2D(heightmap, uv);
-                    vec4 north = texture2D(heightmap, uv + vec2(0.0, cellSize.y));
-                    vec4 south = texture2D(heightmap, uv + vec2(0.0, -cellSize.y));
-                    vec4 east  = texture2D(heightmap, uv + vec2(cellSize.x, 0.0));
-                    vec4 west  = texture2D(heightmap, uv + vec2(-cellSize.x, 0.0));
+                    // Inside any solid geometry (pedestal, bridge, placed object, or curb wall): zero wave height
+                    if (isBlockedUV(uv, cellSize)) {
+                        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                        return;
+                    }
 
-                    float newHeight = ((north.x + south.x + east.x + west.x) * 0.5 - heightmapValue.y) * viscosityConstant;
+                    vec4 heightmapValue = texture2D(heightmap, uv);
+                    vec2 nUV = uv + vec2(0.0, cellSize.y);
+                    vec2 sUV = uv + vec2(0.0, -cellSize.y);
+                    vec2 eUV = uv + vec2(cellSize.x, 0.0);
+                    vec2 wUV = uv + vec2(-cellSize.x, 0.0);
+
+                    // Neumann solid-wall reflection: waves physically bounce off geometry instead of passing through
+                    float hN = isBlockedUV(nUV, cellSize) ? heightmapValue.x : texture2D(heightmap, nUV).x;
+                    float hS = isBlockedUV(sUV, cellSize) ? heightmapValue.x : texture2D(heightmap, sUV).x;
+                    float hE = isBlockedUV(eUV, cellSize) ? heightmapValue.x : texture2D(heightmap, eUV).x;
+                    float hW = isBlockedUV(wUV, cellSize) ? heightmapValue.x : texture2D(heightmap, wUV).x;
+
+                    float newHeight = ((hN + hS + hE + hW) * 0.5 - heightmapValue.y) * viscosityConstant;
 
                     // Interactive ripple impulse at mousePos (in local pond coordinates)
                     vec2 worldLocal = (uv - vec2(0.5)) * pondBounds;
                     float mousePhase = clamp(length(worldLocal - mousePos) * PI / mouseSize, 0.0, PI);
-                    newHeight += (cos(mousePhase) + 1.0) * 0.24;
+                    newHeight += (cos(mousePhase) + 1.0) * 0.22;
 
-                    // Softly damp right at pond curb edges to avoid edge ringing
-                    float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-                    newHeight *= smoothstep(0.0, 0.04, edgeDist);
-                    newHeight = clamp(newHeight, -2.5, 2.5);
+                    newHeight = clamp(newHeight, -1.15, 1.15);
 
                     heightmapValue.y = heightmapValue.x;
                     heightmapValue.x = newHeight;
@@ -889,10 +930,12 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
             comp.setVariableDependencies(hVar, [hVar]);
 
             hVar.material.uniforms['mousePos'] = { value: new THREE.Vector2(10000, 10000) };
-            hVar.material.uniforms['mouseSize'] = { value: Math.max(0.85, Math.min(width, depth) * 0.095) };
+            hVar.material.uniforms['mouseSize'] = { value: Math.max(0.8, Math.min(width, depth) * 0.09) };
             hVar.material.uniforms['viscosityConstant'] = { value: 0.982 };
             hVar.material.uniforms['heightCompensation'] = { value: 0 };
             hVar.material.uniforms['pondBounds'] = { value: new THREE.Vector2(width, depth) };
+            hVar.material.uniforms['obstacles'] = { value: obstacleVecs };
+            hVar.material.uniforms['numObstacles'] = { value: initialObsCount };
             hVar.wrapS = THREE.ClampToEdgeWrapping;
             hVar.wrapT = THREE.ClampToEdgeWrapping;
 
@@ -932,13 +975,16 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
     basinFloor.receiveShadow = true;
     scene.add(basinFloor);
 
-    // Real-time displaced GPGPU water mesh (matches webgl_gpgpu_water.html normal & height displacement)
+    // Real-time displaced GPGPU water mesh (clamped strictly inside basin & depressed under solid obstacles)
     const waterGeo = new THREE.PlaneGeometry(width, depth, resolution - 1, resolution - 1);
     const waterUniforms = {
         heightmap: { value: null },
         waterCellSize: { value: new THREE.Vector2(1.0 / resolution, 1.0 / resolution) },
-        waterHeightScale: { value: 0.11 },
-        waterNormalScale: { value: 1.9 }
+        waterHeightScale: { value: 0.072 },
+        waterNormalScale: { value: 2.2 },
+        waterPondBounds: { value: new THREE.Vector2(width, depth) },
+        waterObstacles: { value: obstacleVecs },
+        waterNumObstacles: { value: initialObsCount }
     };
 
     const waterMat = new THREE.MeshPhongMaterial({
@@ -955,6 +1001,9 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
         shader.uniforms.waterCellSize = waterUniforms.waterCellSize;
         shader.uniforms.waterHeightScale = waterUniforms.waterHeightScale;
         shader.uniforms.waterNormalScale = waterUniforms.waterNormalScale;
+        shader.uniforms.waterPondBounds = waterUniforms.waterPondBounds;
+        shader.uniforms.waterObstacles = waterUniforms.waterObstacles;
+        shader.uniforms.waterNumObstacles = waterUniforms.waterNumObstacles;
 
         shader.vertexShader = shader.vertexShader
             .replace(
@@ -963,7 +1012,10 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
                 uniform sampler2D heightmap;
                 uniform vec2 waterCellSize;
                 uniform float waterHeightScale;
-                uniform float waterNormalScale;`
+                uniform float waterNormalScale;
+                uniform vec2 waterPondBounds;
+                uniform vec4 waterObstacles[4];
+                uniform int waterNumObstacles;`
             )
             .replace(
                 '#include <beginnormal_vertex>',
@@ -975,8 +1027,19 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
             )
             .replace(
                 '#include <begin_vertex>',
-                `float gpgpuH = texture2D(heightmap, uv).x;
-                vec3 transformed = vec3(position.x, position.y, position.z + gpgpuH * waterHeightScale);`
+                `vec2 wLocal = (uv - vec2(0.5)) * waterPondBounds;
+                bool insideObs = false;
+                for (int i = 0; i < 4; i++) {
+                    if (i >= waterNumObstacles) break;
+                    vec4 obs = waterObstacles[i];
+                    if (abs(wLocal.x - obs.x) <= obs.z && abs(wLocal.y - obs.y) <= obs.w) {
+                        insideObs = true;
+                    }
+                }
+                float gpgpuH = insideObs ? 0.0 : texture2D(heightmap, uv).x;
+                float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+                float zDisp = insideObs ? -0.085 : (gpgpuH * waterHeightScale * edgeFade);
+                vec3 transformed = vec3(position.x, position.y, position.z + zDisp);`
             );
     };
 
@@ -996,6 +1059,9 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
         depth,
         cx: x,
         cz: z,
+        staticObstacle,
+        obstacleVecs,
+        numObstacles: initialObsCount,
         nextDropTime: 0.6 + Math.random() * 1.4
     };
     waterMesh.userData.gpgpuPond = pondObj;
@@ -1004,15 +1070,25 @@ function createGpgpuWaterPond({ width, depth, x, y, z, color = 0x2299dd, specula
     return pondObj;
 }
 
-// Garden Reflecting Mirror Pond (z = -84) powered by GPGPU Water + Floating Minimalist Bridge
-createGpgpuWaterPond({ width: 22, depth: 14, x: 0, y: 0.11, z: -84, color: 0x26a3e6, specular: 0xf0f9ff, resolution: 128 });
+// Garden Reflecting Mirror Pond (z = -84) powered by GPGPU Water + solid collision against bridge & stone curbs
+createGpgpuWaterPond({
+    width: 22,
+    depth: 14,
+    x: 0,
+    y: 0.11,
+    z: -84,
+    color: 0x26a3e6,
+    specular: 0xf0f9ff,
+    resolution: 128,
+    staticObstacle: { cx: 0, cy: 0, hx: 1.98, hy: 7.4 }
+});
 
 const gardenCurbMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
 [
-    [0, 0.11, -76.85, 22.6, 0.22, 0.3],
-    [0, 0.11, -91.15, 22.6, 0.22, 0.3],
-    [-11.15, 0.11, -84, 0.3, 0.22, 14.6],
-    [11.15, 0.11, -84, 0.3, 0.22, 14.6]
+    [0, 0.13, -76.85, 22.6, 0.26, 0.34],
+    [0, 0.13, -91.15, 22.6, 0.26, 0.34],
+    [-11.15, 0.13, -84, 0.34, 0.26, 14.6],
+    [11.15, 0.13, -84, 0.34, 0.26, 14.6]
 ].forEach(([cx, cy, cz, cw, ch, cd]) => {
     const c = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), gardenCurbMat);
     c.position.set(cx, cy, cz);
@@ -1021,9 +1097,9 @@ const gardenCurbMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughnes
     scene.add(c);
 });
 
-// Floating stone bridge crossing the reflecting pond
-const gardenBridge = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 15.2), stonePathMat);
-gardenBridge.position.set(0, 0.16, -84);
+// Floating stone bridge crossing the reflecting pond (elevated cleanly above max wave crest)
+const gardenBridge = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.24, 15.2), stonePathMat);
+gardenBridge.position.set(0, 0.14, -84);
 gardenBridge.receiveShadow = true;
 gardenBridge.castShadow = true;
 scene.add(gardenBridge);
@@ -1229,16 +1305,26 @@ function buildMuseumLabyrinth() {
 }
 buildMuseumLabyrinth();
 
-// Living GPGPU Water Pool (SE room at 22.5, 22.5) with real-time interactive waves & stone curb
-createGpgpuWaterPond({ width: 10, depth: 10, x: 22.5, y: 0.11, z: 22.5, color: 0x29a8eb, specular: 0xffffff, resolution: 128 });
+// Living GPGPU Water Pool (SE room at 22.5, 22.5) with solid wave collision against central pedestal & stone curb
+createGpgpuWaterPond({
+    width: 10,
+    depth: 10,
+    x: 22.5,
+    y: 0.11,
+    z: 22.5,
+    color: 0x29a8eb,
+    specular: 0xffffff,
+    resolution: 128,
+    staticObstacle: { cx: 0, cy: 0, hx: 1.06, hy: 1.06 }
+});
 
-// Minimalist stone curb around pool
+// Minimalist stone curb around pool (elevated above max wave crest so water never overflows)
 const curbMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
 [
-    [22.5, 0.1, 17.4, 10.4, 0.2, 0.25],
-    [22.5, 0.1, 27.6, 10.4, 0.2, 0.25],
-    [17.4, 0.1, 22.5, 0.25, 0.2, 10.4],
-    [27.6, 0.1, 22.5, 0.25, 0.2, 10.4]
+    [22.5, 0.125, 17.4, 10.4, 0.25, 0.3],
+    [22.5, 0.125, 27.6, 10.4, 0.25, 0.3],
+    [17.4, 0.125, 22.5, 0.3, 0.25, 10.4],
+    [27.6, 0.125, 22.5, 0.3, 0.25, 10.4]
 ].forEach(([cx, cy, cz, cw, ch, cd]) => {
     const curb = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), curbMat);
     curb.position.set(cx, cy, cz);
@@ -3590,7 +3676,7 @@ function updateActionHint() {
         const name = SHAPE_LABELS[currentShapeType] || currentShapeType;
         actionHintDOM.innerHTML = `<span><kbd>CLIC IZQ</kbd> COLOCAR ${name}</span><span><kbd>R</kbd> ROTAR</span><span><kbd>C</kbd> COLOR</span><span><kbd>M</kbd> MAPA</span>`;
     } else {
-        actionHintDOM.innerHTML = '<span>ACÉRCATE A UNA SUPERFICIE</span><span><kbd>F</kbd> VOLAR</span><span><kbd>M</kbd> MAPA DEL MUSEO</span>';
+        actionHintDOM.innerHTML = '<span>ACÉRCATE A UNA SUPERFICIE</span><span><kbd>SHIFT</kbd> CORRER</span><span><kbd>F</kbd> VOLAR</span><span><kbd>M</kbd> MAPA</span>';
     }
 }
 
@@ -3602,11 +3688,35 @@ const _flyForward = new THREE.Vector3();
 const _flyRight = new THREE.Vector3();
 const _flyDesired = new THREE.Vector3();
 let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
-let isSprinting = false, moveUp = false, moveDown = false;
+let isSprinting = false, isRunToggle = false, moveUp = false, moveDown = false;
 let lastSpaceTapTime = 0;
+
+const btnRun = document.getElementById('btn-run');
+const runLabelDOM = document.getElementById('run-label');
+
+function updateRunHUD() {
+    const active = isSprinting || isRunToggle;
+    if (btnRun) btnRun.classList.toggle('active-on', active);
+    if (runLabelDOM) runLabelDOM.textContent = isRunToggle ? 'CORRER ON' : (isSprinting ? 'CORRIENDO' : 'CORRER');
+}
+
+function toggleRunMode() {
+    isRunToggle = !isRunToggle;
+    updateRunHUD();
+    showToast(isRunToggle ? 'MODO CORRER ACTIVADO (SHIFT / CAPSLOCK)' : 'MODO CAMINAR ACTIVADO');
+    playUiTone(isRunToggle ? 587.33 : 440.0, 0.1, 0.035, 'sine');
+}
+
+if (btnRun) {
+    btnRun.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleRunMode();
+    });
+}
 
 function resetMovementKeys() {
     moveForward = moveBackward = moveLeft = moveRight = isSprinting = moveUp = moveDown = false;
+    updateRunHUD();
 }
 
 function setFlyMode(enabled) {
@@ -3837,7 +3947,14 @@ document.addEventListener('keydown', (e) => {
     if (key === 'a' || e.code === 'ArrowLeft') moveLeft = true;
     if (key === 's' || e.code === 'ArrowDown') moveBackward = true;
     if (key === 'd' || e.code === 'ArrowRight') moveRight = true;
-    if (e.key === 'Shift') isSprinting = true;
+    if (e.key === 'Shift') {
+        isSprinting = true;
+        updateRunHUD();
+    }
+    if (e.code === 'CapsLock' && !e.repeat && controls.isLocked && !isEditMode) {
+        e.preventDefault();
+        toggleRunMode();
+    }
     if ((e.key === 'Control' || key === 'q') && controls.isLocked && !isEditMode) {
         if (isFlyMode) e.preventDefault();
         moveDown = true;
@@ -3873,7 +3990,10 @@ document.addEventListener('keyup', (e) => {
     if (key === 'a' || e.code === 'ArrowLeft') moveLeft = false;
     if (key === 's' || e.code === 'ArrowDown') moveBackward = false;
     if (key === 'd' || e.code === 'ArrowRight') moveRight = false;
-    if (e.key === 'Shift') isSprinting = false;
+    if (e.key === 'Shift') {
+        isSprinting = false;
+        updateRunHUD();
+    }
     if (e.key === 'Control' || key === 'q') moveDown = false;
     if (e.code === 'Space') moveUp = false;
 });
@@ -4229,29 +4349,77 @@ function animate() {
 
         for (let pi = 0; pi < gpgpuWaterPonds.length; pi++) {
             const pond = gpgpuWaterPonds[pi];
+
+            // Sync solid obstacles inside pond: slot 0 = static pedestal/bridge, slots 1..3 = placed sculptures touching water
+            let obsCount = pond.staticObstacle ? 1 : 0;
+            if (frameCounter % 6 === 0) {
+                for (let oi = 0; oi < placedObjects.length && obsCount < 4; oi++) {
+                    const obj = placedObjects[oi];
+                    if (!obj || !obj.userData || obj.userData.type === 'spray') continue;
+                    const lx = obj.position.x - pond.cx;
+                    const ly = -(obj.position.z - pond.cz);
+                    if (Math.abs(lx) > pond.width * 0.49 || Math.abs(ly) > pond.depth * 0.49) continue;
+                    const bb = obj.geometry && obj.geometry.boundingBox;
+                    const sc = obj.scale.x || 1;
+                    const minWorldY = bb ? (obj.position.y + bb.min.y * sc) : (obj.position.y - 0.3 * sc);
+                    const maxWorldY = bb ? (obj.position.y + bb.max.y * sc) : (obj.position.y + 0.3 * sc);
+                    if (minWorldY > 0.32 || maxWorldY < -0.1) continue;
+                    const hx = bb ? Math.max(0.28, (bb.max.x - bb.min.x) * 0.5 * sc) : 0.35 * sc;
+                    const hy = bb ? Math.max(0.28, (bb.max.z - bb.min.z) * 0.5 * sc) : 0.35 * sc;
+                    pond.obstacleVecs[obsCount].set(lx, ly, hx, hy);
+                    obsCount++;
+                }
+                for (let k = obsCount; k < 4; k++) {
+                    pond.obstacleVecs[k].set(9999, 9999, 0, 0);
+                }
+                pond.numObstacles = obsCount;
+                pond.heightmapVariable.material.uniforms['numObstacles'].value = obsCount;
+                pond.waterUniforms.waterNumObstacles.value = obsCount;
+            }
+
+            const isBlockedLocal = (lx, ly) => {
+                if (Math.abs(lx) >= pond.width * 0.485 || Math.abs(ly) >= pond.depth * 0.485) return true;
+                for (let k = 0; k < pond.numObstacles; k++) {
+                    const o = pond.obstacleVecs[k];
+                    if (Math.abs(lx - o.x) <= o.z + 0.12 && Math.abs(ly - o.y) <= o.w + 0.12) return true;
+                }
+                return false;
+            };
+
             const mp = pond.heightmapVariable.material.uniforms['mousePos'].value;
             let disturbed = false;
 
-            // 1. Visitor looking directly at the water surface
-            if (aimedPond === pond) {
+            // 1. Visitor looking directly at open water surface (never through obstacles)
+            if (aimedPond === pond && !isBlockedLocal(aimedLocalX, aimedLocalY)) {
                 mp.set(aimedLocalX, aimedLocalY);
                 disturbed = true;
             }
 
-            // 2. Visitor stepping/wading near the water surface
-            if (!disturbed && Math.abs(playerPosNow.x - pond.cx) < pond.width * 0.48 &&
-                Math.abs(playerPosNow.z - pond.cz) < pond.depth * 0.48 && playerPosNow.y < 3.0) {
-                mp.set(playerPosNow.x - pond.cx, -(playerPosNow.z - pond.cz));
-                disturbed = true;
+            // 2. Visitor wading directly in open water (ignores walking on the stone bridge or pedestal)
+            if (!disturbed && playerPosNow.y < 3.0) {
+                const plx = playerPosNow.x - pond.cx;
+                const ply = -(playerPosNow.z - pond.cz);
+                if (!isBlockedLocal(plx, ply)) {
+                    mp.set(plx, ply);
+                    disturbed = true;
+                }
             }
 
-            // 3. Gentle living water droplets so the pond continuously ripples like falling particles touching water
+            // 3. Gentle living water droplets strictly in open water so waves collide with pedestal, bridge & curbs
             if (!disturbed) {
                 if (time >= pond.nextDropTime) {
-                    const rx = (Math.random() - 0.5) * pond.width * 0.78;
-                    const ry = (Math.random() - 0.5) * pond.depth * 0.78;
+                    let rx = 10000, ry = 10000;
+                    for (let attempt = 0; attempt < 6; attempt++) {
+                        const tx = (Math.random() - 0.5) * pond.width * 0.82;
+                        const ty = (Math.random() - 0.5) * pond.depth * 0.82;
+                        if (!isBlockedLocal(tx, ty)) {
+                            rx = tx;
+                            ry = ty;
+                            break;
+                        }
+                    }
                     mp.set(rx, ry);
-                    pond.nextDropTime = time + 0.9 + Math.random() * 1.4;
+                    pond.nextDropTime = time + 0.85 + Math.random() * 1.25;
                 } else {
                     mp.set(10000, 10000);
                 }
@@ -4486,7 +4654,7 @@ function animate() {
 
             if (_flyDesired.lengthSq() > 1e-6) {
                 _flyDesired.normalize();
-                const flySpeed = isSprinting ? 22.0 : 12.0;
+                const flySpeed = (isSprinting || isRunToggle) ? 24.0 : 12.0;
                 _flyDesired.multiplyScalar(flySpeed);
             }
 
@@ -4527,7 +4695,8 @@ function animate() {
             direction.x = Number(moveRight) - Number(moveLeft);
             direction.normalize();
 
-            const speed = isSprinting ? 120.0 : 62.0;
+            const isRunningNow = isSprinting || isRunToggle;
+            const speed = isRunningNow ? 132.0 : 62.0;
             if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
             if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
 
@@ -4564,6 +4733,19 @@ function animate() {
                 playerObj.position.y = 1.7;
             }
         }
+    }
+
+    // Smooth dynamic FOV feedback when running
+    const isMovingAny = moveForward || moveBackward || moveLeft || moveRight;
+    const targetFov = (controls.isLocked && !isEditMode && !isSitting && isMovingAny && (isSprinting || isRunToggle)) ? 76.5 : 70.0;
+    if (Math.abs(camera.fov - targetFov) > 0.03) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, delta * 9.0);
+        camera.updateProjectionMatrix();
+    }
+
+    // Smoothly animate other multiplayer visitors in 3D
+    if (typeof window.updateOtherPlayers === 'function') {
+        window.updateOtherPlayers(delta, time);
     }
 
     // Update Zone Indicator, Curatorial Plaque & 2D Museum Map (every 2 frames)
